@@ -136,10 +136,12 @@ export class StorageClient {
       const response = await this.transport.request(requestOptions);
 
       // Convert Node stream body to WHATWG ReadableStream for fetch Response
-      const bodyInit =
-        // prefer convenience view when available
-        (response as any).bodyWeb ??
-        (response.body ? (Readable.toWeb(response.body) as ReadableStream<Uint8Array>) : null);
+      let bodyInit: BodyInit | null = null;
+      if (response.bodyWeb != null) {
+        bodyInit = response.bodyWeb as BodyInit;
+      } else if (response.body) {
+        bodyInit = Readable.toWeb(response.body) as ReadableStream<Uint8Array>;
+      }
 
       return new Response(bodyInit, {
         status: response.status,
