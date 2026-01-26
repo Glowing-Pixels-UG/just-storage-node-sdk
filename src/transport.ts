@@ -84,12 +84,12 @@ export class Transport {
       let body: string | Uint8Array | Buffer | Readable | undefined;
       if (options.body) {
         // Detect WHATWG ReadableStream by checking getReader at runtime.
-        // Use a local eslint-disable for the narrow any usage required to bridge DOM/Node types safely.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // Use a local eslint-disable for the narrow any usage and member access required to bridge DOM/Node types safely.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
         if (typeof (options.body as any).getReader === 'function') {
           // Convert WHATWG ReadableStream -> Node Readable
           // `fromWeb` expects Node's web ReadableStream type; cast to `any` to bridge DOM/Node TS distinctions
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
           body = Readable.fromWeb(options.body as any);
         } else {
           body = options.body as string | Uint8Array | Buffer | Readable;
@@ -157,10 +157,7 @@ export class Transport {
           code === 'ECONNRESET' ||
           code === 'UND_ERR_SOCKET'
         ) {
-          throw new NetworkError(
-            `Network error: ${maybe.message ?? String(error)}`,
-            error,
-          );
+          throw new NetworkError(`Network error: ${maybe.message ?? String(error)}`, error);
         }
       }
 
@@ -181,12 +178,13 @@ export class Transport {
     timeoutSignal: AbortSignal,
   ): { signal: AbortSignal; cleanup?: () => void } {
     // Prefer AbortSignal.any when available
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
     const any = (AbortSignal as any).any;
     if (typeof any === 'function') {
       try {
         return {
-          signal: AbortSignal.any([timeoutSignal, ...(userSignal ? [userSignal] : [])]),
-        } as any;
+          signal: AbortSignal.any([timeoutSignal, ...(userSignal ? [userSignal] : [])]) as AbortSignal,
+        };
       } catch {
         // fall through to manual implementation
       }

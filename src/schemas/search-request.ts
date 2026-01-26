@@ -72,7 +72,10 @@ export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequest
     if (domain.query !== undefined) out['query'] = domain.query;
     if (domain.keyContains !== undefined) out['key_contains'] = domain.keyContains;
     if (domain.contentType !== undefined) out['content_type'] = domain.contentType;
-    if (domain.storageClass !== undefined) out['storage_class'] = domain.storageClass;
+    if (domain.storageClass !== undefined) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+      out['storage_class'] = domain.storageClass as any;
+    }
     if (domain.sizeRange !== undefined) out['size_range'] = domain.sizeRange;
     if (domain.limit !== undefined) out['limit'] = domain.limit;
     if (domain.offset !== undefined) out['offset'] = domain.offset;
