@@ -55,6 +55,9 @@
     "check:tsd": "tsd",
     "check:publint-attw": "npm pack --silent && npx publint ./*.tgz && npx @arethetypeswrong/cli ./*.tgz && rm ./*.tgz || true",
     "ci:packaging": "npm run build && npm run check:publint-attw && npm run check:tsd",
+    "changeset": "changeset",
+    "release:version": "changeset version",
+    "release:publish": "changeset publish",
     "docs": "typedoc --out docs src/index.ts",
     "prepublishOnly": "npm run build && npm run test && npm run lint",
     "clean": "rm -rf dist coverage docs"
@@ -91,6 +94,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.2",
+    "@changesets/cli": "^2.29.8",
     "@types/node": "^24.0.0",
     "@typescript-eslint/eslint-plugin": "^8.20.0",
     "@typescript-eslint/parser": "^8.20.0",
@@ -98,6 +102,7 @@
     "eslint": "^9.20.0",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-prettier": "^5.5.5",
+    "fast-check": "^4.5.3",
     "prettier": "^3.5.0",
     "publint": "^0.3.17",
     "tsd": "^0.33.0",

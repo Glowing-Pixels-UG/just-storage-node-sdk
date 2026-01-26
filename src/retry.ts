@@ -27,7 +27,7 @@ function defaultShouldRetry(error: Error, _attempt: number): boolean {
 /**
  * Calculate retry delay with exponential backoff and optional jitter.
  */
-function calculateDelay(
+export function calculateDelay(
   attempt: number,
   initialDelay: number,
   maxDelay: number,
