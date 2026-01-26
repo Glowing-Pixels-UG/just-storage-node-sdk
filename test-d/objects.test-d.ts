@@ -1,13 +1,13 @@
+import type { Readable } from 'node:stream';
 import { expectAssignable } from 'tsd';
 
-// Import types directly from source files for type assertions in tsd
-// These are type-only imports and do not execute runtime code
-type StorageClient = import('../src/client').StorageClient;
-type StoredObject = import('../src/types').StoredObject;
+// Import types from the built package (dist/index.d.ts)
+// tsd tests the published type definitions, not the source
+import type { StorageClient, StoredObject } from '..';
 
 declare const client: StorageClient;
 declare const uint8: Uint8Array;
-declare const nodeReadable: import('stream').Readable;
+declare const nodeReadable: Readable;
 declare const webStream: ReadableStream<Uint8Array>;
 declare const abortSignal: AbortSignal;
 
