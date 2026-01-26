@@ -89,8 +89,25 @@ export class Transport {
           typeof (v as MaybeWithGetReader).getReader === 'function';
 
         if (isWebReadable(options.body)) {
-          // Convert WHATWG ReadableStream -> Node Readable using Node's `Readable.fromWeb`
-          body = Readable.fromWeb(options.body as unknown as globalThis.ReadableStream<Uint8Array>);
+          // Convert WHATWG ReadableStream -> Node Readable via async generator to avoid lib-type mismatches
+          const webStream = options.body as ReadableStream<Uint8Array>;
+          const iterator = async function* (): AsyncGenerator<Uint8Array, void, undefined> {
+            const reader = webStream.getReader();
+            try {
+              while (true) {
+                const result = await reader.read();
+                if (result.done) return;
+                yield result.value;
+              }
+            } finally {
+              try {
+                reader.releaseLock?.();
+              } catch {
+                /* ignore */
+              }
+            }
+          };
+          body = Readable.from(iterator());
         } else {
           body = options.body as string | Uint8Array | Buffer | Readable;
         }
