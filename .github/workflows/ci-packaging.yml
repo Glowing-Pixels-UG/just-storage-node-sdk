@@ -47,7 +47,7 @@ jobs:
       - name: Build
         run: yarn build
       - name: Run tests
-        run: yarn test --runInBand
+        run: yarn test
       - name: Run tsd (type contract tests)
         run: yarn check:tsd
 
