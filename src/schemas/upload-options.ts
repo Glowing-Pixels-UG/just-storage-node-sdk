@@ -9,18 +9,16 @@ import { StorageClassSchema } from './storage-class.js';
  * Codecs enable safe round-trip encoding/decoding at network boundaries.
  */
 export const MetadataCodec = z.codec(z.string(), z.record(z.string(), z.unknown()), {
-  decode: (val: string) => {
+  decode: (val: string, _payload?: unknown): Record<string, unknown> => {
     try {
       return JSON.parse(val) as Record<string, unknown>;
     } catch (err) {
-      // In Zod v4, codec decode errors should be thrown, not pushed to ctx.
-      // The codec layer handles them appropriately.
       throw new Error(
         `Invalid JSON metadata: ${err instanceof Error ? err.message : 'invalid json'}`,
       );
     }
   },
-  encode: (obj: Record<string, unknown>) => JSON.stringify(obj),
+  encode: (obj: Record<string, unknown>): string => JSON.stringify(obj),
 });
 
 /**
@@ -100,10 +98,8 @@ export const UploadOptionsNormalizedSchema = z.preprocess((data: unknown) => {
     return {
       ...obj,
       namespace:
-        typeof obj['namespace'] === 'string'
-          ? (obj['namespace'] as string).toLowerCase()
-          : obj['namespace'],
-      key: typeof obj['key'] === 'string' ? (obj['key'] as string).trim() : obj['key'],
+        typeof obj['namespace'] === 'string' ? obj['namespace'].toLowerCase() : obj['namespace'],
+      key: typeof obj['key'] === 'string' ? obj['key'].trim() : obj['key'],
     };
   }
   return data;
@@ -120,7 +116,10 @@ export const UploadOptionsWireSchema = z.object({
 });
 
 export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptionsSchema, {
-  decode: (wire) => {
+  decode: (
+    wire: z.input<typeof UploadOptionsWireSchema>,
+    _payload?: unknown,
+  ): z.output<typeof UploadOptionsSchema> => {
     const parsedMeta = wire.metadata ? MetadataCodec.decode(wire.metadata) : undefined;
     return UploadOptionsSchema.parse({
       namespace: wire.namespace,
@@ -131,7 +130,9 @@ export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptions
       metadata: parsedMeta,
     });
   },
-  encode: (domain) => ({
+  encode: (
+    domain: z.output<typeof UploadOptionsSchema>,
+  ): z.input<typeof UploadOptionsWireSchema> => ({
     namespace: domain.namespace,
     tenant_id: domain.tenantId,
     key: domain.key,

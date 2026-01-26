@@ -43,9 +43,10 @@ typedoc-out/
 
 # Package managers
 package-lock.json
-yarn.lock
 pnpm-lock.yaml
 .pnpm-store/
 
 # OS
 Thumbs.db
+just-storage-node-sdk-*.tgz
+just-storage-node-sdk-*.tgz

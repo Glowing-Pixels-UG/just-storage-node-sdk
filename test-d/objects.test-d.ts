@@ -36,7 +36,7 @@ expectAssignable<Promise<{ stream: ReadableStream<Uint8Array>; metadata: unknown
 );
 
 // Ensure wrong options are rejected (should be compile-time errors)
-// @ts-expect-error
-client.objects.upload(123, { namespace: 'ns', tenantId: 't' });
-// @ts-expect-error
-client.objects.download({ objectId: 123, tenantId: 't' });
+// @ts-expect-error - invalid argument types (number is not allowed)
+void client.objects.upload(123, { namespace: 'ns', tenantId: 't' });
+// @ts-expect-error - invalid argument types (number is not allowed)
+void client.objects.download({ objectId: 123, tenantId: 't' });

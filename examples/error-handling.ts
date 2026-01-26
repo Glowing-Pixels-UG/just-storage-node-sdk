@@ -131,7 +131,7 @@ async function main(): Promise<void> {
       signal: controller.signal,
     });
   } catch (error) {
-    if (error instanceof JustStorageError && error.code === 'ABORT_ERROR') {
+    if (error instanceof JustStorageError && String(error.code) === 'ABORT_ERROR') {
       console.error('✓ Request cancelled successfully (expected)');
     } else {
       console.error('✗ Unexpected error:', error);

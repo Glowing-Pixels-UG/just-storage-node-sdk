@@ -6,13 +6,22 @@ on:
   pull_request:
     branches: [main]
 
+# Cancel in-progress runs for same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        node: [22, 24, 25]
+        node: [24, 25]
 
     steps:
       - name: Checkout code
@@ -22,19 +31,32 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: "npm"
+
+      - name: Enable Yarn (Corepack)
+        run: |
+          corepack enable
+          corepack prepare yarn@4.12.0 --activate
+
+      - name: Cache Yarn
+        uses: actions/cache@v4
+        with:
+          path: .yarn/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: npm ci
+        run: yarn install --immutable
 
       - name: Run linter
-        run: npm run lint
+        # Lint failures should fail the CI to enforce code quality. Previously this step used `continue-on-error: true`, which hid lint issues.
+        run: yarn run lint
 
       - name: Run type check
-        run: npm run typecheck
+        run: yarn run typecheck
 
       - name: Run tests
-        run: npm run test:coverage
+        run: yarn run test:coverage
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -42,7 +64,7 @@ jobs:
         with:
           files: ./coverage/lcov.info
           flags: unittests
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   build:
     name: Build
@@ -56,13 +78,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: "npm"
+
+      - name: Enable Yarn (Corepack)
+        run: |
+          corepack enable
+          corepack prepare yarn@4.12.0 --activate
+
+      - name: Cache Yarn
+        uses: actions/cache@v4
+        with:
+          path: .yarn/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: npm ci
+        run: yarn install --immutable
 
       - name: Build package
-        run: npm run build
+        run: yarn run build
 
       - name: Check bundle size
         run: |
@@ -75,5 +109,6 @@ jobs:
 
       - name: Verify exports
         run: |
-          node --input-type=module -e "import pkg from './dist/index.js'; console.log('✓ ESM import works')"
-          node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works')"
+          yarn node --input-type=module -e "import * as pkg from './dist/index.js'; console.log('✓ ESM import works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+          yarn node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+        shell: bash

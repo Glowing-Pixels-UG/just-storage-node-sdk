@@ -54,7 +54,7 @@ describe('Transport with Undici MockAgent', () => {
     });
     (client as any).transport.agent = pool;
 
-    const { stream, metadata } = await client.objects.download({
+    const { stream: _stream, metadata } = await client.objects.download({
       objectId: 'obj-1',
       tenantId: 't',
     });

@@ -45,9 +45,7 @@ export const ListOptionsNormalizedSchema = z.preprocess((data: unknown) => {
     return {
       ...obj,
       namespace:
-        typeof obj['namespace'] === 'string'
-          ? (obj['namespace'] as string).toLowerCase()
-          : obj['namespace'],
+        typeof obj['namespace'] === 'string' ? obj['namespace'].toLowerCase() : obj['namespace'],
       limit: obj['limit'] ?? 50,
       offset: obj['offset'] ?? 0,
     };

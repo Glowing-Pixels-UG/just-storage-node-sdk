@@ -66,15 +66,12 @@ export class Transport {
 
     // Create a timeout controller and ensure we can identify timeouts
     const timeoutController = new AbortController();
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
     // Attach a DOMException-based abort reason so we can distinguish timeouts
-    timeoutId = setTimeout(() => {
-      try {
-        // Some Node versions accept a reason; wrap in try/catch for compatibility
-        // @ts-ignore DOMException available in Node 18+
+    const timeoutId = setTimeout(() => {
+      // Use feature detection instead of @ts-ignore to avoid ts-ignore and ensure clarity
+      if (typeof DOMException === 'function') {
         timeoutController.abort(new DOMException(`Timeout after ${timeout}ms`, 'TimeoutError'));
-      } catch (e) {
+      } else {
         timeoutController.abort();
       }
     }, timeout);
@@ -86,11 +83,31 @@ export class Transport {
       // Normalize request body to Node Readable / Buffer / string
       let body: string | Uint8Array | Buffer | Readable | undefined;
       if (options.body) {
-        const maybeWeb = options.body as Partial<ReadableStream<Uint8Array>>;
-        if (typeof (maybeWeb as any).getReader === 'function') {
-          // Convert WHATWG ReadableStream -> Node Readable
-          // `fromWeb` expects Node's web ReadableStream type; cast to `any` to bridge DOM/Node TS distinctions
-          body = Readable.fromWeb(options.body as any);
+        // Detect WHATWG ReadableStream by checking getReader at runtime using a lightweight type guard
+        type MaybeWithGetReader = { getReader?: unknown };
+        const isWebReadable = (v: unknown): v is ReadableStream<Uint8Array> =>
+          typeof (v as MaybeWithGetReader).getReader === 'function';
+
+        if (isWebReadable(options.body)) {
+          // Convert WHATWG ReadableStream -> Node Readable via async generator to avoid lib-type mismatches
+          const webStream = options.body as ReadableStream<Uint8Array>;
+          const iterator = async function* (): AsyncGenerator<Uint8Array, void, undefined> {
+            const reader = webStream.getReader();
+            try {
+              while (true) {
+                const result = await reader.read();
+                if (result.done) return;
+                yield result.value;
+              }
+            } finally {
+              try {
+                reader.releaseLock?.();
+              } catch {
+                /* ignore */
+              }
+            }
+          };
+          body = Readable.from(iterator());
         } else {
           body = options.body as string | Uint8Array | Buffer | Readable;
         }
@@ -139,27 +156,25 @@ export class Transport {
     } catch (error) {
       // Normalize errors
       if (error instanceof Error) {
+        const maybe = error as unknown as { name?: string; code?: string; message?: string };
         // Timeout detection via DOMException name or TimeoutError name
-        if ((error as any).name === 'TimeoutError') {
+        if (maybe.name === 'TimeoutError') {
           throw new TimeoutError(`Request timeout after ${timeout}ms`, timeout);
         }
 
-        if (error.name === 'AbortError') {
+        if (maybe.name === 'AbortError') {
           throw new AbortError('Request was aborted');
         }
 
         // Network errors by code if available
-        const code = (error as any).code as string | undefined;
+        const code = maybe.code;
         if (
           code === 'ECONNREFUSED' ||
           code === 'ENOTFOUND' ||
           code === 'ECONNRESET' ||
           code === 'UND_ERR_SOCKET'
         ) {
-          throw new NetworkError(
-            `Network error: ${(error as any).message ?? String(error)}`,
-            error,
-          );
+          throw new NetworkError(`Network error: ${maybe.message ?? String(error)}`, error);
         }
       }
 
@@ -179,13 +194,13 @@ export class Transport {
     userSignal: AbortSignal | undefined,
     timeoutSignal: AbortSignal,
   ): { signal: AbortSignal; cleanup?: () => void } {
-    // Prefer AbortSignal.any when available
-    const any = (AbortSignal as any).any;
-    if (typeof any === 'function') {
+    // Prefer AbortSignal.any when available (safely introspect without `any`)
+    const maybeAny = (AbortSignal as unknown as { any?: unknown }).any;
+    if (typeof maybeAny === 'function') {
       try {
         return {
           signal: AbortSignal.any([timeoutSignal, ...(userSignal ? [userSignal] : [])]),
-        } as any;
+        };
       } catch {
         // fall through to manual implementation
       }
@@ -202,10 +217,14 @@ export class Transport {
     const cleanup = (): void => {
       try {
         userSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch {}
+      } catch {
+        // ignore errors while removing listeners
+      }
       try {
         timeoutSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch {}
+      } catch {
+        // ignore errors while removing listeners
+      }
     };
 
     return { signal: controller.signal, cleanup };

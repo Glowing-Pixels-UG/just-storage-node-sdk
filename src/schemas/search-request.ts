@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { StorageClassSchema } from './storage-class.js';
 
 export const SizeRangeSchema = z.object({
-  min: z.coerce.number().int().nonnegative().optional(),
-  max: z.coerce.number().int().nonnegative().optional(),
+  min: z.number().int().nonnegative().optional(),
+  max: z.number().int().nonnegative().optional(),
 });
 
 export const SearchRequestSchema = z
@@ -15,8 +15,8 @@ export const SearchRequestSchema = z
     contentType: z.string().optional(),
     storageClass: StorageClassSchema.optional(),
     sizeRange: SizeRangeSchema.optional(),
-    limit: z.coerce.number().int().positive().max(1000).default(100).optional(),
-    offset: z.coerce.number().int().nonnegative().default(0).optional(),
+    limit: z.number().int().positive().max(1000).default(100).optional(),
+    offset: z.number().int().nonnegative().default(0).optional(),
     signal: z.instanceof(AbortSignal).optional(),
   })
   .superRefine((data, ctx) => {
@@ -47,35 +47,37 @@ export const SearchRequestWireSchema = z.object({
 /**
  * Codec: wire (snake_case JSON) <-> domain (camelCase) SearchRequest
  */
-export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequestSchema, {
-  decode: (wire: z.input<typeof SearchRequestWireSchema>) => {
-    const mapped = {
-      namespace: wire['namespace'],
-      tenantId: wire['tenant_id'],
-      query: wire['query'],
-      keyContains: wire['key_contains'],
-      contentType: wire['content_type'],
-      storageClass: wire['storage_class'],
-      sizeRange: wire['size_range'],
-      limit: wire['limit'],
-      offset: wire['offset'],
-    } as z.input<typeof SearchRequestSchema>;
+const _SearchRequestCodecImpl = z.codec(SearchRequestWireSchema, SearchRequestSchema, {
+  decode: (wire: z.input<typeof SearchRequestWireSchema>, _payload?: unknown) => {
+    const mapped: z.input<typeof SearchRequestSchema> = {
+      namespace: wire.namespace,
+      tenantId: wire.tenant_id,
+      query: wire.query,
+      keyContains: wire.key_contains,
+      contentType: wire.content_type,
+      storageClass: wire.storage_class,
+      sizeRange: wire.size_range,
+      limit: wire.limit,
+      offset: wire.offset,
+    };
     return SearchRequestSchema.parse(mapped);
   },
-  encode: (domain: z.output<typeof SearchRequestSchema>) => {
-    const out: z.input<typeof SearchRequestWireSchema> = {
+  encode: (
+    domain: z.output<typeof SearchRequestSchema>,
+  ): z.input<typeof SearchRequestWireSchema> => {
+    const wire: z.input<typeof SearchRequestWireSchema> = {
       namespace: domain.namespace,
       tenant_id: domain.tenantId,
-    } as z.input<typeof SearchRequestWireSchema>;
-
-    if (domain.query !== undefined) out['query'] = domain.query;
-    if (domain.keyContains !== undefined) out['key_contains'] = domain.keyContains;
-    if (domain.contentType !== undefined) out['content_type'] = domain.contentType;
-    if (domain.storageClass !== undefined) out['storage_class'] = domain.storageClass;
-    if (domain.sizeRange !== undefined) out['size_range'] = domain.sizeRange;
-    if (domain.limit !== undefined) out['limit'] = domain.limit as number;
-    if (domain.offset !== undefined) out['offset'] = domain.offset as number;
-
-    return out;
+      query: domain.query,
+      key_contains: domain.keyContains,
+      content_type: domain.contentType,
+      storage_class: domain.storageClass,
+      size_range: domain.sizeRange,
+      limit: domain.limit,
+      offset: domain.offset,
+    };
+    return wire;
   },
-} as unknown as any);
+});
+
+export const SearchRequestCodec = _SearchRequestCodecImpl;

@@ -13,8 +13,8 @@ export const IsoDatetimeCodec = z.codec(
   z.string().datetime(), // wire format (JSON)
   z.date(), // app/domain format
   {
-    decode: (iso: string) => new Date(iso),
-    encode: (date: Date) => date.toISOString(),
+    decode: (iso: string, _payload?: unknown): Date => new Date(iso),
+    encode: (date: Date): string => date.toISOString(),
   },
 );
 
@@ -46,8 +46,8 @@ export const StoredObjectSchema = z.object({
  */
 export const StoredObjectEnhancedSchema = StoredObjectSchema.transform((obj) => ({
   ...obj,
-  isActive: obj.status === 'COMMITTED',
-  isDeleted: obj.status === 'DELETED',
+  isActive: String(obj.status) === 'COMMITTED',
+  isDeleted: String(obj.status) === 'DELETED',
   sizeKB: obj.size_bytes ? Math.round(obj.size_bytes / 1024) : null,
   sizeMB: obj.size_bytes ? (obj.size_bytes / (1024 * 1024)).toFixed(2) : null,
 }));

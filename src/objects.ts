@@ -1,5 +1,4 @@
 import { Readable } from 'node:stream';
-import { finished } from 'node:stream/promises';
 import { z } from 'zod';
 import { Sha256HashStream, sha256Hex } from './checksum.js';
 import type { StorageClient } from './client.js';
@@ -31,9 +30,55 @@ import type {
 } from './types.js';
 import { validate } from './validation/index.js';
 
+// Local helper types inferred from Zod schemas
+type UploadOptionsValidated = z.infer<typeof UploadOptionsNormalizedSchema>;
+
 export class ObjectsAPI extends BaseService {
   constructor(client: StorageClient) {
     super(client);
+  }
+
+  /**
+   * Wait for a readable stream to be finished (end/finish or error).
+   * Provides a clear Promise<void> wrapper so lint/type checks accept awaits.
+   */
+  private waitForStream(stream: Readable): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const onEnd = (): void => {
+        cleanup();
+        resolve();
+      };
+      const onFinish = (): void => {
+        cleanup();
+        resolve();
+      };
+      const onError = (err: unknown): void => {
+        cleanup();
+        reject(err as Error);
+      };
+
+      function cleanup(): void {
+        try {
+          stream.removeListener('end', onEnd);
+        } catch {
+          // ignore
+        }
+        try {
+          stream.removeListener('finish', onFinish);
+        } catch {
+          // ignore
+        }
+        try {
+          stream.removeListener('error', onError);
+        } catch {
+          // ignore
+        }
+      }
+
+      stream.once('end', onEnd);
+      stream.once('finish', onFinish);
+      stream.once('error', onError);
+    });
   }
 
   private buildQuery(params: Record<string, string | number | undefined>): string {
@@ -44,10 +89,16 @@ export class ObjectsAPI extends BaseService {
     return qp.toString();
   }
 
-  private async prepareUpload(
+  private prepareUpload(
     data: ReadableStream<Uint8Array> | Readable | Uint8Array,
     options: UploadOptions & { calculateChecksum?: boolean },
-  ) {
+  ): {
+    validated: UploadOptionsValidated;
+    headers: Record<string, string>;
+    body: ReadableStream<Uint8Array>;
+    clientChecksum?: string | undefined;
+    hashStreamRef?: Sha256HashStream | undefined;
+  } {
     const validated = validate(UploadOptionsNormalizedSchema, options, 'upload options');
 
     const headers: Record<string, string> = {};
@@ -58,11 +109,11 @@ export class ObjectsAPI extends BaseService {
     if (data instanceof Uint8Array) {
       if (options.calculateChecksum) {
         clientChecksum = sha256Hex(data);
-        headers['X-Client-Content-Hash'] = clientChecksum as string;
+        headers['X-Client-Content-Hash'] = clientChecksum;
       }
 
       body = new ReadableStream({
-        start(controller) {
+        start(controller): void {
           controller.enqueue(data);
           controller.close();
         },
@@ -93,17 +144,19 @@ export class ObjectsAPI extends BaseService {
     data: ReadableStream<Uint8Array> | Readable | Uint8Array,
     options: UploadOptions & { calculateChecksum?: boolean },
   ): Promise<StoredObject> {
-    const prepared = await this.prepareUpload(data, options);
+    const prepared = this.prepareUpload(data, options);
     const { validated, headers, body, hashStreamRef } = prepared;
     let clientChecksum = prepared.clientChecksum;
 
-    const params = this.buildQuery({
-      namespace: validated.namespace,
-      tenant_id: validated.tenantId,
-    });
-    if (validated.key) params && new URLSearchParams(params).set('key', validated.key);
-    if (validated.storageClass)
-      params && new URLSearchParams(params).set('storage_class', String(validated.storageClass));
+    const qp = new URLSearchParams(
+      this.buildQuery({
+        namespace: validated.namespace,
+        tenant_id: validated.tenantId,
+      }),
+    );
+    if (validated.key) qp.set('key', validated.key);
+    if (validated.storageClass) qp.set('storage_class', String(validated.storageClass));
+    const params = qp.toString();
 
     const requestOpts: Parameters<import('./client.js').StorageClient['executeRequest']>[2] = {
       headers,
@@ -114,10 +167,11 @@ export class ObjectsAPI extends BaseService {
 
     const response = await this.client.executeRequest('POST', `/v1/objects?${params}`, requestOpts);
 
-    const json = await response.json();
+    const json: unknown = await response.json();
 
     if (hashStreamRef) {
-      await finished(hashStreamRef);
+      // Await the stream completion via a well-typed helper to avoid `await-thenable` false positives
+      await this.waitForStream(hashStreamRef);
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
       if (!clientChecksum) clientChecksum = finalChecksum;
@@ -128,7 +182,7 @@ export class ObjectsAPI extends BaseService {
     if (options.calculateChecksum && clientChecksum) {
       const serverHash = validatedResponse.content_hash ?? undefined;
       if (serverHash && serverHash !== clientChecksum) {
-        throw new ChecksumMismatchError(clientChecksum as string, serverHash as string);
+        throw new ChecksumMismatchError(clientChecksum, serverHash);
       }
     }
 
@@ -307,11 +361,59 @@ export class ObjectsAPI extends BaseService {
         }),
       );
 
-      results.forEach((result, idx) => {
-        const objectId = chunk[idx] as string;
-        if (result.status === 'fulfilled') succeeded.push(objectId);
-        else failed.push({ objectId, error: result.reason?.message ?? 'Unknown error' });
-      });
+      for (let idx = 0; idx < results.length; idx++) {
+        const result = results[idx];
+        const objectId = chunk[idx];
+
+        if (objectId === undefined) {
+          failed.push({ objectId: `<unknown-${idx}>`, error: 'Missing object id' });
+          continue;
+        }
+
+        if (result === undefined) {
+          failed.push({ objectId, error: 'Missing result' });
+          continue;
+        }
+
+        if (result.status === 'fulfilled') {
+          succeeded.push(objectId);
+          continue;
+        }
+
+        if (result.status === 'rejected') {
+          const err: unknown = result.reason;
+
+          let msg: string;
+          if (err instanceof Error) {
+            msg = err.message;
+          } else if (err === null || err === undefined) {
+            msg = 'Unknown error';
+          } else if (typeof err === 'object') {
+            try {
+              msg = JSON.stringify(err);
+            } catch {
+              msg = 'Unknown error';
+            }
+          } else if (typeof err === 'string') {
+            msg = err;
+          } else if (
+            typeof err === 'number' ||
+            typeof err === 'boolean' ||
+            typeof err === 'bigint' ||
+            typeof err === 'symbol'
+          ) {
+            msg = String(err);
+          } else {
+            msg = 'Unknown error';
+          }
+
+          failed.push({ objectId, error: msg });
+          continue;
+        }
+
+        // Should not happen, but handle defensively
+        failed.push({ objectId, error: 'Unknown settlement state' });
+      }
     }
 
     return { succeeded, failed, total: objectIds.length };

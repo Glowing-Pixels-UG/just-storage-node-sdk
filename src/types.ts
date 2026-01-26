@@ -237,32 +237,6 @@ export interface DownloadMetadata {
 }
 
 /**
- * Health check response.
- */
-export interface HealthResponse {
-  /** Service status */
-  status: string;
-  /** Service name */
-  service?: string;
-  /** Service version */
-  version?: string;
-}
-
-/**
- * Readiness check response.
- */
-export interface ReadinessResponse {
-  /** Overall status */
-  status: string;
-  /** Service name */
-  service?: string;
-  /** Database status */
-  database?: string;
-  /** Error message if not ready */
-  error?: string;
-}
-
-/**
  * Transport configuration for HTTP client.
  */
 export interface TransportConfig {

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 export const ApiKeyPermissionsSchema = z.object({
-  read: z.boolean().default(true),
-  write: z.boolean().default(true),
-  delete: z.boolean().default(true),
-  admin: z.boolean().default(false),
+  read: z.boolean(),
+  write: z.boolean(),
+  delete: z.boolean(),
+  admin: z.boolean(),
 });
 
 // Input schemas (accept flexible input e.g., ISO string for dates)
@@ -70,27 +70,31 @@ export const UpdateApiKeyWireSchema = z.object({
  * Codecs: wire (snake_case JSON) <-> domain (camelCase) request shapes
  */
 export const CreateApiKeyCodec = z.codec(CreateApiKeyWireSchema, CreateApiKeyRequestSchema, {
-  decode: (wire: z.input<typeof CreateApiKeyWireSchema>) =>
+  decode: (
+    wire: z.input<typeof CreateApiKeyWireSchema>,
+    _payload?: unknown,
+  ): z.output<typeof CreateApiKeyRequestSchema> =>
     CreateApiKeyRequestSchema.parse({
       name: wire.name,
       description: wire.description,
       permissions: wire.permissions,
       expiresAt: wire.expires_at ? new Date(wire.expires_at) : undefined,
     }),
-  encode: (domain: z.output<typeof CreateApiKeyRequestSchema>) => ({
+  encode: (
+    domain: z.output<typeof CreateApiKeyRequestSchema>,
+  ): z.input<typeof CreateApiKeyWireSchema> => ({
     name: domain.name,
     description: domain.description,
-    permissions: domain.permissions ? ApiKeyPermissionsSchema.parse(domain.permissions) : undefined,
-    expires_at: domain.expiresAt
-      ? domain.expiresAt instanceof Date
-        ? domain.expiresAt.toISOString()
-        : String(domain.expiresAt)
-      : undefined,
+    permissions: domain.permissions,
+    expires_at: domain.expiresAt instanceof Date ? domain.expiresAt.toISOString() : undefined,
   }),
-} as unknown as any);
+});
 
 export const UpdateApiKeyCodec = z.codec(UpdateApiKeyWireSchema, UpdateApiKeyRequestSchema, {
-  decode: (wire: z.input<typeof UpdateApiKeyWireSchema>) =>
+  decode: (
+    wire: z.input<typeof UpdateApiKeyWireSchema>,
+    _payload?: unknown,
+  ): z.output<typeof UpdateApiKeyRequestSchema> =>
     UpdateApiKeyRequestSchema.parse({
       name: wire.name,
       description: wire.description,
@@ -98,18 +102,16 @@ export const UpdateApiKeyCodec = z.codec(UpdateApiKeyWireSchema, UpdateApiKeyReq
       isActive: wire.is_active,
       expiresAt: wire.expires_at ? new Date(wire.expires_at) : undefined,
     }),
-  encode: (domain: z.output<typeof UpdateApiKeyRequestSchema>) => ({
+  encode: (
+    domain: z.output<typeof UpdateApiKeyRequestSchema>,
+  ): z.input<typeof UpdateApiKeyWireSchema> => ({
     name: domain.name,
     description: domain.description,
-    permissions: domain.permissions ? ApiKeyPermissionsSchema.parse(domain.permissions) : undefined,
+    permissions: domain.permissions,
     is_active: domain.isActive,
-    expires_at: domain.expiresAt
-      ? domain.expiresAt instanceof Date
-        ? domain.expiresAt.toISOString()
-        : String(domain.expiresAt)
-      : undefined,
+    expires_at: domain.expiresAt instanceof Date ? domain.expiresAt.toISOString() : undefined,
   }),
-} as unknown as any);
+});
 
 export const ApiKeyDtoSchema = z.object({
   id: z.string().min(1),

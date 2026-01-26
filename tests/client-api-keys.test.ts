@@ -38,7 +38,7 @@ describe('API Keys', () => {
         id: 'k_2',
         tenant_id: 'tenant-1',
         name: 'k',
-        permissions: {},
+        permissions: { read: true, write: true, delete: false, admin: false },
         is_active: true,
       }),
     } as any;
@@ -71,7 +71,7 @@ describe('API Keys', () => {
         id: 'k_1',
         tenant_id: 'tenant-1',
         name: 'k-updated',
-        permissions: {},
+        permissions: { read: true, write: true, delete: false, admin: false },
         is_active: true,
       }),
     } as any;
