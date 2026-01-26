@@ -91,6 +91,7 @@ export const CreateApiKeyCodec = z.codec(CreateApiKeyWireSchema, CreateApiKeyReq
         : String(domain.expiresAt)
       : undefined,
   }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as unknown as any);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
@@ -117,6 +118,7 @@ export const UpdateApiKeyCodec = z.codec(UpdateApiKeyWireSchema, UpdateApiKeyReq
         : String(domain.expiresAt)
       : undefined,
   }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as unknown as any);
 
 export const ApiKeyDtoSchema = z.object({

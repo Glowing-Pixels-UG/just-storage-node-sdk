@@ -64,6 +64,7 @@ export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequest
     return SearchRequestSchema.parse(mapped);
   },
   encode: (domain: z.output<typeof SearchRequestSchema>) => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const out: z.input<typeof SearchRequestWireSchema> = {
       namespace: domain.namespace,
       tenant_id: domain.tenantId,
@@ -82,4 +83,4 @@ export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequest
 
     return out;
   },
-} as unknown as any);
+} as unknown as z.ZodTypeAny);
