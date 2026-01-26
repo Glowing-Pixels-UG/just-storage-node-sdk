@@ -3,6 +3,9 @@ import { Agent, request } from 'undici';
 import { AbortError, createErrorFromResponse, NetworkError, TimeoutError } from './errors.js';
 import type { TransportConfig } from './types.js';
 
+/** Node-first transport body types */
+export type TransportBody = ReadableStream<Uint8Array> | Buffer | Uint8Array | string | Readable;
+
 /**
  * HTTP request options.
  */
@@ -10,7 +13,7 @@ export interface RequestOptions {
   method: string;
   path: string;
   headers?: Record<string, string>;
-  body?: ReadableStream<Uint8Array> | Buffer | Uint8Array | string | Readable;
+  body?: TransportBody;
   signal?: AbortSignal;
   timeout?: number;
 }
@@ -22,12 +25,15 @@ export interface TransportResponse {
   status: number;
   statusText: string;
   headers: Headers;
-  body: ReadableStream<Uint8Array> | null;
+  /** Node Readable (truthful to undici.request) */
+  body: Readable | null;
+  /** Convenience Web Readable stream view (derived from `body`) */
+  bodyWeb?: ReadableStream<Uint8Array> | null;
 }
 
 /**
  * Transport layer abstraction for HTTP requests.
- * Uses undici for performance with fetch-like API.
+ * Uses undici for performance with Node streams (undici.request returns Node Readables).
  */
 export class Transport {
   private readonly baseURL: string;
@@ -40,12 +46,11 @@ export class Transport {
     this.timeout = config.timeout ?? 30000;
     this.defaultHeaders = config.headers ?? {};
 
-    // Create undici Agent for connection pooling
+    // Create undici Agent for connection pooling; keep for multi-origin compatibility
     this.agent = new Agent({
       connect: {
         timeout: config.connectTimeout ?? 10000,
         keepAlive: config.keepAlive ?? true,
-        // Note: undici's Agent API may vary; we avoid passing unknown properties like keepAliveTimeout
       },
       connections: config.maxConnections ?? 100,
     });
@@ -59,107 +64,151 @@ export class Transport {
     const headers = { ...this.defaultHeaders, ...options.headers };
     const timeout = options.timeout ?? this.timeout;
 
-    try {
-      // Create timeout signal
-      const timeoutController = new AbortController();
-      const timeoutId = setTimeout(() => timeoutController.abort(), timeout);
+    // Create a timeout controller and ensure we can identify timeouts
+    const timeoutController = new AbortController();
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-      // Combine user signal with timeout signal
-      const signal = options.signal
-        ? this.combineSignals(options.signal, timeoutController.signal)
-        : timeoutController.signal;
-
+    // Attach a DOMException-based abort reason so we can distinguish timeouts
+    timeoutId = setTimeout(() => {
       try {
-        // Convert Web ReadableStream to Node Readable for undici compatibility
-        let body: string | Uint8Array | Buffer | Readable | undefined;
-        if (options.body) {
-          // Runtime check for Web ReadableStream (has getReader method)
-          const hasGetReader =
-            typeof (options.body as { getReader?: unknown }).getReader === 'function';
-          if (hasGetReader) {
-            // Convert Web ReadableStream to Node Readable
-            body = Readable.fromWeb(options.body as Parameters<typeof Readable.fromWeb>[0]);
-          } else {
-            // Already Node-compatible (Buffer, Uint8Array, string, Readable)
-            body = options.body as Readable | Buffer | Uint8Array | string;
-          }
-        }
+        // Some Node versions accept a reason; wrap in try/catch for compatibility
+        // @ts-ignore DOMException available in Node 18+
+        timeoutController.abort(new DOMException(`Timeout after ${timeout}ms`, 'TimeoutError'));
+      } catch (e) {
+        timeoutController.abort();
+      }
+    }, timeout);
 
-        const response = await request(url, {
-          method: options.method,
-          headers,
-          body: body ?? null,
-          signal,
-          dispatcher: this.agent,
+    // Compose user signal + timeout signal, with cleanup
+    const { signal, cleanup } = this.composeSignals(options.signal, timeoutController.signal);
+
+    try {
+      // Normalize request body to Node Readable / Buffer / string
+      let body: string | Uint8Array | Buffer | Readable | undefined;
+      if (options.body) {
+        const maybeWeb = options.body as Partial<ReadableStream<Uint8Array>>;
+        if (typeof (maybeWeb as any).getReader === 'function') {
+          // Convert WHATWG ReadableStream -> Node Readable
+          // `fromWeb` expects Node's web ReadableStream type; cast to `any` to bridge DOM/Node TS distinctions
+          body = Readable.fromWeb(options.body as any);
+        } else {
+          body = options.body as string | Uint8Array | Buffer | Readable;
+        }
+      }
+
+      const response = await request(url, {
+        method: options.method,
+        headers,
+        body: body ?? null,
+        signal,
+        dispatcher: this.agent,
+      });
+
+      // Build Headers preserving multi-value entries
+      const resHeaders = new Headers();
+      for (const [k, v] of Object.entries(response.headers || {})) {
+        if (Array.isArray(v)) v.forEach((val) => resHeaders.append(k, String(val)));
+        else resHeaders.append(k, String(v));
+      }
+
+      if (!response.statusCode || response.statusCode >= 400) {
+        // Convert Node Readable to Web ReadableStream for error handling so createErrorFromResponse
+        // can operate on a proper fetch-like Response
+        const webBody = response.body
+          ? (Readable.toWeb(response.body) as ReadableStream<Uint8Array>)
+          : null;
+        const fetchResponse = new Response(webBody, {
+          status: response.statusCode,
+          statusText: String(response.statusCode),
+          headers: resHeaders,
         });
 
-        clearTimeout(timeoutId);
+        // Important: do not leak sockets — let createErrorFromResponse decide whether to consume body
+        throw await createErrorFromResponse(fetchResponse, options.method, url);
+      }
 
-        // Check for HTTP errors
-        if (!response.statusCode || response.statusCode >= 400) {
-          // Convert response to fetch Response for error handling
-          const bodyStream = response.body as unknown as ReadableStream<Uint8Array> | null;
-          const fetchResponse = new Response(bodyStream, {
-            status: response.statusCode,
-            statusText: response.statusCode.toString(),
-            headers: new Headers(response.headers as Record<string, string>),
-          });
+      const nodeBody = (response.body as Readable) ?? null;
 
-          throw await createErrorFromResponse(fetchResponse, options.method, url);
+      return {
+        status: response.statusCode,
+        statusText: String(response.statusCode),
+        headers: resHeaders,
+        body: nodeBody,
+        bodyWeb: nodeBody ? (Readable.toWeb(nodeBody) as ReadableStream<Uint8Array>) : null,
+      };
+    } catch (error) {
+      // Normalize errors
+      if (error instanceof Error) {
+        // Timeout detection via DOMException name or TimeoutError name
+        if ((error as any).name === 'TimeoutError') {
+          throw new TimeoutError(`Request timeout after ${timeout}ms`, timeout);
         }
 
-        return {
-          status: response.statusCode,
-          statusText: response.statusCode.toString(),
-          headers: new Headers(response.headers as Record<string, string>),
-          body: response.body as unknown as ReadableStream<Uint8Array>,
-        };
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch (error) {
-      if (error instanceof Error) {
-        // Handle abort
         if (error.name === 'AbortError') {
           throw new AbortError('Request was aborted');
         }
 
-        // Handle timeout
-        if (error.message?.includes('timeout') || error.name === 'TimeoutError') {
-          throw new TimeoutError(`Request timeout after ${timeout}ms`, timeout);
-        }
-
-        // Network errors
+        // Network errors by code if available
+        const code = (error as any).code as string | undefined;
         if (
-          error.message?.includes('ECONNREFUSED') ||
-          error.message?.includes('ENOTFOUND') ||
-          error.message?.includes('ECONNRESET')
+          code === 'ECONNREFUSED' ||
+          code === 'ENOTFOUND' ||
+          code === 'ECONNRESET' ||
+          code === 'UND_ERR_SOCKET'
         ) {
-          throw new NetworkError(`Network error: ${error.message}`, error);
+          throw new NetworkError(
+            `Network error: ${(error as any).message ?? String(error)}`,
+            error,
+          );
         }
       }
 
-      // Re-throw if already a JustStorageError
       throw error;
+    } finally {
+      // Cleanup listeners and timeout
+      cleanup?.();
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 
   /**
-   * Combine multiple abort signals.
+   * Compose two AbortSignals into one signal and return a cleanup handler to remove listeners.
+   * Uses AbortSignal.any when available; falls back to manual combination with listener cleanup.
    */
-  private combineSignals(signal1: AbortSignal, signal2: AbortSignal): AbortSignal {
-    const controller = new AbortController();
-
-    const abort = (): void => controller.abort();
-
-    if (signal1.aborted || signal2.aborted) {
-      controller.abort();
-    } else {
-      signal1.addEventListener('abort', abort, { once: true });
-      signal2.addEventListener('abort', abort, { once: true });
+  private composeSignals(
+    userSignal: AbortSignal | undefined,
+    timeoutSignal: AbortSignal,
+  ): { signal: AbortSignal; cleanup?: () => void } {
+    // Prefer AbortSignal.any when available
+    const any = (AbortSignal as any).any;
+    if (typeof any === 'function') {
+      try {
+        return {
+          signal: AbortSignal.any([timeoutSignal, ...(userSignal ? [userSignal] : [])]),
+        } as any;
+      } catch {
+        // fall through to manual implementation
+      }
     }
 
-    return controller.signal;
+    if (!userSignal) return { signal: timeoutSignal };
+
+    const controller = new AbortController();
+    const onAbort = (): void => controller.abort();
+
+    userSignal.addEventListener('abort', onAbort, { once: true });
+    timeoutSignal.addEventListener('abort', onAbort, { once: true });
+
+    const cleanup = (): void => {
+      try {
+        userSignal.removeEventListener('abort', onAbort as EventListener);
+      } catch {}
+      try {
+        timeoutSignal.removeEventListener('abort', onAbort as EventListener);
+      } catch {}
+    };
+
+    return { signal: controller.signal, cleanup };
   }
 
   /**

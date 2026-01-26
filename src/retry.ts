@@ -37,7 +37,8 @@ function calculateDelay(
   const exponentialDelay = Math.min(initialDelay * Math.pow(multiplier, attempt), maxDelay);
 
   if (!jitter) {
-    return exponentialDelay;
+    // Round up to avoid timer truncation artifacts that make tests flaky
+    return Math.ceil(exponentialDelay);
   }
 
   // Add jitter: randomize between 50% and 100% of calculated delay

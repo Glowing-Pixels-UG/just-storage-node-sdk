@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { ConfigurationError } from './errors.js';
 import { RetryHandler, isIdempotentMethod } from './retry.js';
 import type { RequestOptions as TransportRequestOptions } from './transport.js';
@@ -134,8 +135,13 @@ export class StorageClient {
 
       const response = await this.transport.request(requestOptions);
 
-      // Convert to fetch Response
-      return new Response(response.body, {
+      // Convert Node stream body to WHATWG ReadableStream for fetch Response
+      const bodyInit =
+        // prefer convenience view when available
+        (response as any).bodyWeb ??
+        (response.body ? (Readable.toWeb(response.body) as ReadableStream<Uint8Array>) : null);
+
+      return new Response(bodyInit, {
         status: response.status,
         statusText: response.statusText,
         headers: response.headers,

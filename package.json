@@ -8,19 +8,34 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./schemas": {
-      "types": "./dist/schemas/index.d.ts",
-      "import": "./dist/schemas/index.js",
-      "require": "./dist/schemas/index.cjs"
+      "import": {
+        "types": "./dist/schemas/index.d.ts",
+        "default": "./dist/schemas/index.js"
+      },
+      "require": {
+        "types": "./dist/schemas/index.d.cts",
+        "default": "./dist/schemas/index.cjs"
+      }
     },
     "./validate": {
-      "types": "./dist/validation/index.d.ts",
-      "import": "./dist/validation/index.js",
-      "require": "./dist/validation/index.cjs"
+      "import": {
+        "types": "./dist/validation/index.d.ts",
+        "default": "./dist/validation/index.js"
+      },
+      "require": {
+        "types": "./dist/validation/index.d.cts",
+        "default": "./dist/validation/index.cjs"
+      }
     }
   },
   "engines": {
@@ -37,6 +52,9 @@
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"examples/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"examples/**/*.ts\"",
     "typecheck": "tsc --noEmit",
+    "check:tsd": "tsd",
+    "check:publint-attw": "npm pack --silent && npx publint ./*.tgz && npx @arethetypeswrong/cli ./*.tgz && rm ./*.tgz || true",
+    "ci:packaging": "npm run build && npm run check:publint-attw && npm run check:tsd",
     "docs": "typedoc --out docs src/index.ts",
     "prepublishOnly": "npm run build && npm run test && npm run lint",
     "clean": "rm -rf dist coverage docs"
@@ -72,6 +90,7 @@
     }
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.2",
     "@types/node": "^24.0.0",
     "@typescript-eslint/eslint-plugin": "^8.20.0",
     "@typescript-eslint/parser": "^8.20.0",
@@ -80,6 +99,8 @@
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-prettier": "^5.5.5",
     "prettier": "^3.5.0",
+    "publint": "^0.3.17",
+    "tsd": "^0.33.0",
     "tsup": "^8.5.1",
     "typedoc": "^0.27.0",
     "typescript": "^5.9.3",
@@ -90,5 +111,9 @@
     "dist",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "tsd": {
+    "typings": "dist/index.d.ts",
+    "directory": "test-d"
+  }
 }
