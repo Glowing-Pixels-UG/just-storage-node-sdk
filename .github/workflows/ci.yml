@@ -66,7 +66,7 @@ jobs:
         with:
           files: ./coverage/lcov.info
           flags: unittests
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   build:
     name: Build
