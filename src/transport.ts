@@ -139,17 +139,18 @@ export class Transport {
     } catch (error) {
       // Normalize errors
       if (error instanceof Error) {
+        const maybe = error as unknown as { name?: string; code?: string; message?: string };
         // Timeout detection via DOMException name or TimeoutError name
-        if ((error as any).name === 'TimeoutError') {
+        if (maybe.name === 'TimeoutError') {
           throw new TimeoutError(`Request timeout after ${timeout}ms`, timeout);
         }
 
-        if (error.name === 'AbortError') {
+        if (maybe.name === 'AbortError') {
           throw new AbortError('Request was aborted');
         }
 
         // Network errors by code if available
-        const code = (error as any).code as string | undefined;
+        const code = maybe.code;
         if (
           code === 'ECONNREFUSED' ||
           code === 'ENOTFOUND' ||
@@ -157,7 +158,7 @@ export class Transport {
           code === 'UND_ERR_SOCKET'
         ) {
           throw new NetworkError(
-            `Network error: ${(error as any).message ?? String(error)}`,
+            `Network error: ${maybe.message ?? String(error)}`,
             error,
           );
         }
@@ -202,12 +203,12 @@ export class Transport {
     const cleanup = (): void => {
       try {
         userSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch (err) {
+      } catch {
         // ignore errors while removing listeners
       }
       try {
         timeoutSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch (err) {
+      } catch {
         // ignore errors while removing listeners
       }
     };
