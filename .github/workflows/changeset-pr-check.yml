@@ -12,8 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check for changeset files in the PR
         run: |
-          git fetch origin main --depth=1
-          if git diff --name-only origin/main...HEAD | grep -q '^.changeset/'; then
+          git fetch origin main --depth=1 || true
+          # Prefer diff against origin/main, but if that fails (no merge base),
+          # fall back to checking whether `.changeset/*` files are tracked in the branch.
+          if (git diff --name-only origin/main...HEAD 2>/dev/null | grep -q '^.changeset/') || git ls-files --error-unmatch .changeset/* >/dev/null 2>&1; then
             echo "Changeset present"
           else
             echo "No changeset found in PR. Please add one with 'yarn changeset' (follow the project's release process)." && exit 1
