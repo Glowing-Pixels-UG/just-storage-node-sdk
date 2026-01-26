@@ -146,13 +146,15 @@ export function formatZodError(
 ): string {
   const { maxErrors } = options ?? {};
 
-  // Prefer Zod v4's `treeifyError` for structured formatting. Fall back to `prettifyError` if unavailable.
+  // Use Zod v4's `treeifyError` for structured formatting. Do not provide v3 fallbacks.
   let prettyStr: string;
-  if (typeof (z as any).treeifyError === 'function') {
-    const maybe = (z as any).treeifyError(error);
+  const zHelpers = z as unknown as {
+    treeifyError?: (err: z.ZodError) => unknown;
+  };
+
+  if (typeof zHelpers.treeifyError === 'function') {
+    const maybe = zHelpers.treeifyError(error);
     prettyStr = typeof maybe === 'string' ? maybe : JSON.stringify(maybe, null, 2);
-  } else if (typeof (z as any).prettifyError === 'function') {
-    prettyStr = z.prettifyError(error);
   } else {
     prettyStr = error.message;
   }

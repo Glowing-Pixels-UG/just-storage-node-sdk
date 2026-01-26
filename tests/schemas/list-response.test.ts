@@ -13,8 +13,8 @@ function makeObj(id: string) {
     status: 'COMMITTED',
     storage_class: 'hot',
     metadata: {},
-    created_at: new Date(),
-    updated_at: new Date(),
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   };
 }
 

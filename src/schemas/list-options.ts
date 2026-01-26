@@ -37,25 +37,23 @@ export const ListOptionsSchema = z
 
 /**
  * Normalized list options with sensible defaults.
+ * Uses z.preprocess to normalize input before validation (Zod v4 pattern).
  */
-export const ListOptionsNormalizedSchema = z
-  .unknown()
-  .transform((data: unknown) => {
-    if (typeof data === 'object' && data !== null) {
-      const obj = data as Record<string, unknown>;
-      return {
-        ...obj,
-        namespace:
-          typeof obj['namespace'] === 'string'
-            ? (obj['namespace'] as string).toLowerCase()
-            : obj['namespace'],
-        limit: obj['limit'] ?? 50,
-        offset: obj['offset'] ?? 0,
-      };
-    }
-    return data;
-  })
-  .pipe(ListOptionsSchema);
+export const ListOptionsNormalizedSchema = z.preprocess((data: unknown) => {
+  if (typeof data === 'object' && data !== null) {
+    const obj = data as Record<string, unknown>;
+    return {
+      ...obj,
+      namespace:
+        typeof obj['namespace'] === 'string'
+          ? (obj['namespace'] as string).toLowerCase()
+          : obj['namespace'],
+      limit: obj['limit'] ?? 50,
+      offset: obj['offset'] ?? 0,
+    };
+  }
+  return data;
+}, ListOptionsSchema);
 
 /**
  * Inferred TypeScript type from ListOptionsNormalizedSchema.

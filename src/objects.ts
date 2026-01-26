@@ -1,6 +1,8 @@
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
+import { z } from 'zod';
 import { Sha256HashStream, sha256Hex } from './checksum.js';
+import type { StorageClient } from './client.js';
 import { ChecksumMismatchError } from './errors.js';
 import {
   DeleteOptionsSchema,
@@ -10,6 +12,7 @@ import {
   ListOptionsNormalizedSchema,
   ListResponseValidatedSchema,
   MetadataCodec,
+  SearchRequestCodec,
   SearchRequestSchema,
   SearchResponseValidatedSchema,
   StoredObjectSchema,
@@ -29,7 +32,7 @@ import type {
 import { validate } from './validation/index.js';
 
 export class ObjectsAPI extends BaseService {
-  constructor(client: any) {
+  constructor(client: StorageClient) {
     super(client);
   }
 
@@ -53,7 +56,7 @@ export class ObjectsAPI extends BaseService {
     let body: ReadableStream<Uint8Array>;
 
     if (data instanceof Uint8Array) {
-      if ((options as any).calculateChecksum) {
+      if (options.calculateChecksum) {
         clientChecksum = sha256Hex(data);
         headers['X-Client-Content-Hash'] = clientChecksum as string;
       }
@@ -65,7 +68,7 @@ export class ObjectsAPI extends BaseService {
         },
       });
     } else if (data instanceof Readable) {
-      if ((options as any).calculateChecksum) {
+      if (options.calculateChecksum) {
         const hashStream = new Sha256HashStream();
         hashStreamRef = hashStream;
         const passthrough = data.pipe(hashStream);
@@ -74,7 +77,7 @@ export class ObjectsAPI extends BaseService {
         body = Readable.toWeb(data) as ReadableStream<Uint8Array>;
       }
     } else {
-      if ((options as any).calculateChecksum) {
+      if (options.calculateChecksum) {
         throw new Error('Checksum calculation is not supported for Web ReadableStream inputs');
       }
       body = data;
@@ -114,16 +117,16 @@ export class ObjectsAPI extends BaseService {
     const json = await response.json();
 
     if (hashStreamRef) {
-      await finished(hashStreamRef as any);
+      await finished(hashStreamRef);
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
-      (clientChecksum as any) ??= finalChecksum;
+      if (!clientChecksum) clientChecksum = finalChecksum;
     }
 
     const validatedResponse = validate(StoredObjectSchema, json, 'upload response');
 
-    if ((options as any).calculateChecksum && clientChecksum) {
-      const serverHash = (validatedResponse as any).content_hash ?? undefined;
+    if (options.calculateChecksum && clientChecksum) {
+      const serverHash = validatedResponse.content_hash ?? undefined;
       if (serverHash && serverHash !== clientChecksum) {
         throw new ChecksumMismatchError(clientChecksum as string, serverHash as string);
       }
@@ -141,7 +144,7 @@ export class ObjectsAPI extends BaseService {
     const headers: Record<string, string> = {};
     if (validated.range) headers['Range'] = validated.range;
 
-    const requestOptions: any = { headers };
+    const requestOptions: { headers?: Record<string, string>; signal?: AbortSignal } = { headers };
     if (validated.signal) requestOptions.signal = validated.signal;
 
     const response = await this.requestStream(
@@ -175,7 +178,7 @@ export class ObjectsAPI extends BaseService {
 
     const path = `/v1/objects/by-key/${validated.namespace}/${validated.tenantId}/${validated.key}`;
 
-    const requestOptions: any = { headers };
+    const requestOptions: { headers?: Record<string, string>; signal?: AbortSignal } = { headers };
     if (validated.signal) requestOptions.signal = validated.signal;
 
     const response = await this.requestStream('GET', path, requestOptions);
@@ -205,7 +208,7 @@ export class ObjectsAPI extends BaseService {
       offset: validated.offset,
     });
 
-    const jsonOpts: any = {};
+    const jsonOpts: { signal?: AbortSignal } = {};
     if (validated.signal) jsonOpts.signal = validated.signal;
 
     const responseJson = await this.requestJson<ListResponse>(
@@ -222,20 +225,14 @@ export class ObjectsAPI extends BaseService {
   ): Promise<import('./types.js').SearchResponse> {
     const validated = validate(SearchRequestSchema, options, 'search request');
 
-    const body: Record<string, unknown> = {
-      namespace: validated.namespace,
-      tenant_id: validated.tenantId,
-      query: validated.query,
-      key_contains: validated.keyContains,
-      content_type: validated.contentType,
-      storage_class: validated.storageClass,
-      limit: validated.limit,
-      offset: validated.offset,
-    };
+    // Encode validated request into API payload (snake_case) using a Zod codec
+    const payload = z.encode(SearchRequestCodec, validated);
 
-    if (validated.sizeRange) (body as Record<string, unknown>)['size_range'] = validated.sizeRange;
-
-    const responseJson = await this.requestJson('POST', '/v1/objects/search', { body });
+    const responseJson = await this.requestJson<Record<string, unknown>>(
+      'POST',
+      '/v1/objects/search',
+      { body: payload },
+    );
     return validate(SearchResponseValidatedSchema, responseJson, 'search response');
   }
 
@@ -244,18 +241,14 @@ export class ObjectsAPI extends BaseService {
   ): Promise<import('./types.js').SearchResponse> {
     const validated = validate(SearchRequestSchema, options, 'text search request');
 
-    const body = {
-      namespace: validated.namespace,
-      tenant_id: validated.tenantId,
-      query: validated.query,
-      limit: validated.limit,
-      offset: validated.offset,
-    } as Record<string, any>;
+    // Encode validated request into API payload (snake_case) using a Zod codec
+    const payload = z.encode(SearchRequestCodec, validated);
 
-    if (validated.keyContains) (body as any)['key_contains'] = validated.keyContains;
-    if (validated.contentType) (body as any)['content_type'] = validated.contentType;
-
-    const responseJson = await this.requestJson('POST', '/v1/objects/search/text', { body });
+    const responseJson = await this.requestJson<Record<string, unknown>>(
+      'POST',
+      '/v1/objects/search/text',
+      { body: payload },
+    );
     return validate(SearchResponseValidatedSchema, responseJson, 'text search response');
   }
 
@@ -279,7 +272,7 @@ export class ObjectsAPI extends BaseService {
 
     const params = this.buildQuery({ tenant_id: validated.tenantId });
 
-    const deleteOpts: any = {};
+    const deleteOpts: { signal?: AbortSignal } = {};
     if (validated.signal) deleteOpts.signal = validated.signal;
 
     await this.requestStream('DELETE', `/v1/objects/${validated.objectId}?${params}`, deleteOpts);

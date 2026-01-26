@@ -36,4 +36,32 @@ describe('ObjectsAPI.search', () => {
 
     expect(res.objects).toHaveLength(0);
   });
+
+  it('includes optional filters as snake_case keys', async () => {
+    const client = new StorageClient({
+      endpoint: 'http://localhost:8080',
+      token: 't',
+      authType: AuthType.Bearer,
+    });
+
+    const fakeResponse = {
+      json: async () => ({ objects: [], total: 0, limit: 50, offset: 0 }),
+    } as any;
+
+    const spy = vi.spyOn(client as any, 'executeRequest').mockResolvedValue(fakeResponse);
+
+    await client.objects.search({
+      namespace: 'ns',
+      tenantId: 'tenant-1',
+      keyContains: 'abc',
+      contentType: 'text/plain',
+      limit: 50,
+      offset: 0,
+    });
+
+    const [, , opts] = spy.mock.calls[0];
+    const decoded = JSON.parse(new TextDecoder().decode(opts.body));
+    expect(decoded.key_contains).toBe('abc');
+    expect(decoded.content_type).toBe('text/plain');
+  });
 });

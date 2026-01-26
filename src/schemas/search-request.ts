@@ -30,3 +30,52 @@ export const SearchRequestSchema = z
       }
     }
   });
+
+// Wire schema for search request (snake_case keys received/sent over the network)
+export const SearchRequestWireSchema = z.object({
+  namespace: z.string().min(1, 'Namespace is required').max(255),
+  tenant_id: z.string().min(1, 'Tenant ID is required'),
+  query: z.string().optional(),
+  key_contains: z.string().optional(),
+  content_type: z.string().optional(),
+  storage_class: StorageClassSchema.optional(),
+  size_range: SizeRangeSchema.optional(),
+  limit: z.number().int().positive().max(1000).optional(),
+  offset: z.number().int().nonnegative().optional(),
+});
+
+/**
+ * Codec: wire (snake_case JSON) <-> domain (camelCase) SearchRequest
+ */
+export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequestSchema, {
+  decode: (wire: z.input<typeof SearchRequestWireSchema>) => {
+    const mapped = {
+      namespace: wire['namespace'],
+      tenantId: wire['tenant_id'],
+      query: wire['query'],
+      keyContains: wire['key_contains'],
+      contentType: wire['content_type'],
+      storageClass: wire['storage_class'],
+      sizeRange: wire['size_range'],
+      limit: wire['limit'],
+      offset: wire['offset'],
+    } as z.input<typeof SearchRequestSchema>;
+    return SearchRequestSchema.parse(mapped);
+  },
+  encode: (domain: z.output<typeof SearchRequestSchema>) => {
+    const out: z.input<typeof SearchRequestWireSchema> = {
+      namespace: domain.namespace,
+      tenant_id: domain.tenantId,
+    } as z.input<typeof SearchRequestWireSchema>;
+
+    if (domain.query !== undefined) out['query'] = domain.query;
+    if (domain.keyContains !== undefined) out['key_contains'] = domain.keyContains;
+    if (domain.contentType !== undefined) out['content_type'] = domain.contentType;
+    if (domain.storageClass !== undefined) out['storage_class'] = domain.storageClass;
+    if (domain.sizeRange !== undefined) out['size_range'] = domain.sizeRange;
+    if (domain.limit !== undefined) out['limit'] = domain.limit as number;
+    if (domain.offset !== undefined) out['offset'] = domain.offset as number;
+
+    return out;
+  },
+} as unknown as any);

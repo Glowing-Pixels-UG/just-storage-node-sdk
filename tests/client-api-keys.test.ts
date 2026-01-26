@@ -32,6 +32,66 @@ describe('API Keys', () => {
     expect(key.id).toBe('k_1');
   });
 
+  it('create api key sends snake_case payload', async () => {
+    const fakeResponse = {
+      json: async () => ({
+        id: 'k_2',
+        tenant_id: 'tenant-1',
+        name: 'k',
+        permissions: {},
+        is_active: true,
+      }),
+    } as any;
+    const spy = vi.spyOn(client as any, 'executeRequest').mockResolvedValue(fakeResponse);
+
+    const iso = new Date().toISOString();
+    await client.apiKeys.create({ name: 'k', expiresAt: new Date(iso) });
+
+    expect(spy).toHaveBeenCalled();
+    const call = spy.mock.calls.find(([method, path, opts]) => {
+      if (!(method === 'POST' && path === '/v1/api-keys' && opts && opts.body !== undefined))
+        return false;
+      try {
+        const decoded = JSON.parse(new TextDecoder().decode(opts.body));
+        return Object.prototype.hasOwnProperty.call(decoded, 'expires_at');
+      } catch {
+        return false;
+      }
+    });
+
+    expect(call).toBeDefined();
+    const opts = call![2];
+    const decoded = JSON.parse(new TextDecoder().decode(opts.body));
+    expect(decoded.expires_at).toBe(iso);
+  });
+
+  it('update api key sends snake_case payload', async () => {
+    const fakeResponse = {
+      json: async () => ({
+        id: 'k_1',
+        tenant_id: 'tenant-1',
+        name: 'k-updated',
+        permissions: {},
+        is_active: true,
+      }),
+    } as any;
+    const spy = vi.spyOn(client as any, 'executeRequest').mockResolvedValue(fakeResponse);
+
+    const iso = new Date().toISOString();
+    await client.apiKeys.update('k_1', { isActive: false, expiresAt: iso });
+
+    expect(spy).toHaveBeenCalled();
+    const call = spy.mock.calls.find(
+      ([method, path, opts]) =>
+        method === 'PUT' && path === '/v1/api-keys/k_1' && opts && opts.body !== undefined,
+    );
+    expect(call).toBeDefined();
+    const opts = call![2];
+    const decoded = JSON.parse(new TextDecoder().decode(opts.body));
+    expect(decoded.is_active).toBe(false);
+    expect(decoded.expires_at).toBe(iso);
+  });
+
   it('list api keys', async () => {
     const fakeResponse = { json: async () => ({ api_keys: [], total: 0 }) } as any;
     const spy = vi.spyOn(client as any, 'executeRequest').mockResolvedValue(fakeResponse);

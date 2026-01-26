@@ -6,6 +6,19 @@ import { ObjectStatusSchema } from './object-status.js';
 import { StorageClassSchema } from './storage-class.js';
 
 /**
+ * ISO datetime codec for bidirectional Date <-> ISO string conversion.
+ * Use this for all timestamp fields to enable both parsing (decode) and encoding.
+ */
+export const IsoDatetimeCodec = z.codec(
+  z.string().datetime(), // wire format (JSON)
+  z.date(), // app/domain format
+  {
+    decode: (iso: string) => new Date(iso),
+    encode: (date: Date) => date.toISOString(),
+  },
+);
+
+/**
  * Zod schema for stored object metadata with coercion and validation.
  */
 export const StoredObjectSchema = z.object({
@@ -19,8 +32,8 @@ export const StoredObjectSchema = z.object({
   size_bytes: z.coerce.number().int().nonnegative().optional(),
   content_type: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).default({}),
-  created_at: z.coerce.date(),
-  updated_at: z.coerce.date(),
+  created_at: IsoDatetimeCodec,
+  updated_at: IsoDatetimeCodec,
 });
 
 /**

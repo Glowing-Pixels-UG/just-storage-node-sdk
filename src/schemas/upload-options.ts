@@ -5,13 +5,16 @@ import { z } from 'zod';
 import { StorageClassSchema } from './storage-class.js';
 
 /**
- * Metadata codec for serialization/deserialization.
+ * Metadata codec for bidirectional JSON string <-> Record serialization.
+ * Codecs enable safe round-trip encoding/decoding at network boundaries.
  */
 export const MetadataCodec = z.codec(z.string(), z.record(z.string(), z.unknown()), {
   decode: (val: string) => {
     try {
       return JSON.parse(val) as Record<string, unknown>;
     } catch (err) {
+      // In Zod v4, codec decode errors should be thrown, not pushed to ctx.
+      // The codec layer handles them appropriately.
       throw new Error(
         `Invalid JSON metadata: ${err instanceof Error ? err.message : 'invalid json'}`,
       );
@@ -91,23 +94,52 @@ export const UploadOptionsSchema = z
 /**
  * Normalized upload options with preprocessing.
  */
-export const UploadOptionsNormalizedSchema = z
-  .unknown()
-  .transform((data: unknown) => {
-    if (typeof data === 'object' && data !== null) {
-      const obj = data as Record<string, unknown>;
-      return {
-        ...obj,
-        namespace:
-          typeof obj['namespace'] === 'string'
-            ? (obj['namespace'] as string).toLowerCase()
-            : obj['namespace'],
-        key: typeof obj['key'] === 'string' ? (obj['key'] as string).trim() : obj['key'],
-      };
-    }
-    return data;
-  })
-  .pipe(UploadOptionsSchema);
+export const UploadOptionsNormalizedSchema = z.preprocess((data: unknown) => {
+  if (typeof data === 'object' && data !== null) {
+    const obj = data as Record<string, unknown>;
+    return {
+      ...obj,
+      namespace:
+        typeof obj['namespace'] === 'string'
+          ? (obj['namespace'] as string).toLowerCase()
+          : obj['namespace'],
+      key: typeof obj['key'] === 'string' ? (obj['key'] as string).trim() : obj['key'],
+    };
+  }
+  return data;
+}, UploadOptionsSchema);
+
+// Wire schema for upload options (used for building query params / headers)
+export const UploadOptionsWireSchema = z.object({
+  namespace: z.string().min(1).max(255),
+  tenant_id: z.string().min(1),
+  key: z.string().min(1).max(1024).optional(),
+  storage_class: StorageClassSchema.optional(),
+  content_type: z.string().optional(),
+  metadata: z.string().optional(), // JSON string in header
+});
+
+export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptionsSchema, {
+  decode: (wire) => {
+    const parsedMeta = wire.metadata ? MetadataCodec.decode(wire.metadata) : undefined;
+    return UploadOptionsSchema.parse({
+      namespace: wire.namespace,
+      tenantId: wire.tenant_id,
+      key: wire.key,
+      storageClass: wire.storage_class,
+      contentType: wire.content_type,
+      metadata: parsedMeta,
+    });
+  },
+  encode: (domain) => ({
+    namespace: domain.namespace,
+    tenant_id: domain.tenantId,
+    key: domain.key,
+    storage_class: domain.storageClass,
+    content_type: domain.contentType,
+    metadata: domain.metadata ? MetadataCodec.encode(domain.metadata) : undefined,
+  }),
+});
 
 /**
  * Inferred TypeScript type from UploadOptionsNormalizedSchema.

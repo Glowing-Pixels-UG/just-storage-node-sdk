@@ -14,7 +14,7 @@ export const ListResponseSchema = z.object({
   total: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
   offset: z.number().int().nonnegative(),
-}) as unknown as z.ZodType<ListResponse>;
+}) satisfies z.ZodType<ListResponse>;
 
 /**
  * Validate and ensure pagination invariants.

@@ -7,8 +7,14 @@ import { Transform, TransformCallback } from 'node:stream';
 export class Sha256HashStream extends Transform {
   private hash = createHash('sha256');
 
-  _transform(chunk: Buffer | string, _encoding: BufferEncoding, callback: TransformCallback) {
-    this.hash.update(chunk instanceof Buffer ? chunk : Buffer.from(chunk, _encoding));
+  override _transform(
+    chunk: Buffer | string,
+    _encoding: BufferEncoding,
+    callback: TransformCallback,
+  ): void {
+    const buf =
+      typeof chunk === 'string' ? Buffer.from(chunk, _encoding) : Buffer.from(chunk as Uint8Array);
+    this.hash.update(buf);
     this.push(chunk);
     callback();
   }

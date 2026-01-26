@@ -399,8 +399,8 @@ export interface ApiKeyDto {
   permissions: ApiKeyPermissions;
   is_active: boolean;
   expires_at?: string | undefined;
-  created_at: string;
-  updated_at: string;
+  created_at?: string | undefined;
+  updated_at?: string | undefined;
   last_used_at?: string | undefined;
 }
 

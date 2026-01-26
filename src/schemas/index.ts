@@ -11,6 +11,9 @@
 export { ObjectStatusSchema } from './object-status.js';
 export { StorageClassSchema } from './storage-class.js';
 
+// Codecs for bidirectional type-safe encoding/decoding
+export { IsoDatetimeCodec } from './stored-object.js';
+
 // Response schemas
 export { ApiErrorDiscriminatedSchema, ApiErrorSchema } from './api-error.js';
 
@@ -19,7 +22,11 @@ export {
   ApiKeyDtoSchema,
   ApiKeyListResponseSchema,
   ApiKeyPermissionsSchema,
+  CreateApiKeyCodec,
+  CreateApiKeyInputSchema,
   CreateApiKeyRequestSchema,
+  UpdateApiKeyCodec,
+  UpdateApiKeyInputSchema,
   UpdateApiKeyRequestSchema,
 } from './api-key.js';
 export { DownloadMetadataEnhancedSchema, DownloadMetadataSchema } from './download-metadata.js';
@@ -41,10 +48,17 @@ export {
 export { ListOptionsNormalizedSchema, ListOptionsSchema } from './list-options.js';
 export {
   MetadataCodec,
+  UploadOptionsCodec,
   UploadOptionsNormalizedSchema,
   UploadOptionsSchema,
+  UploadOptionsWireSchema,
 } from './upload-options.js';
 
 // Search
-export { SearchRequestSchema, SizeRangeSchema } from './search-request.js';
+export {
+  SearchRequestCodec,
+  SearchRequestSchema,
+  SearchRequestWireSchema,
+  SizeRangeSchema,
+} from './search-request.js';
 export { SearchResponseSchema, SearchResponseValidatedSchema } from './search-response.js';
