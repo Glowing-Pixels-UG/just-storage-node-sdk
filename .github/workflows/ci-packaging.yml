@@ -75,13 +75,13 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install
-        run: yarn install --immutable
+        run: corepack yarn@4.12.0 install --immutable
       - name: Build
-        run: yarn build
+        run: corepack yarn@4.12.0 build
       - name: Run tests
-        run: yarn test
+        run: corepack yarn@4.12.0 test
       - name: Run tsd (type contract tests)
-        run: yarn check:tsd
+        run: corepack yarn@4.12.0 check:tsd
 
   packaging:
     name: Packaging & publish-sanity
@@ -147,7 +147,7 @@ jobs:
       - name: Install dependencies
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
-            yarn install --immutable
+            corepack yarn@4.12.0 install --immutable
           else
             npm ci
           fi
@@ -155,7 +155,7 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
-            yarn build
+            corepack yarn@4.12.0 run build
           else
             npm run build
           fi
@@ -163,7 +163,7 @@ jobs:
       - name: Create package tarball
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
-            yarn pack --silent
+            corepack yarn@4.12.0 pack --silent
           else
             npm pack --silent
           fi

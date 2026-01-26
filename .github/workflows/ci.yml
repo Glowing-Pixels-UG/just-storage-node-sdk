@@ -72,17 +72,17 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: corepack yarn@4.12.0 install --immutable
 
       - name: Run linter
         # Lint failures should fail the CI to enforce code quality. Previously this step used `continue-on-error: true`, which hid lint issues.
-        run: yarn run lint
+        run: corepack yarn@4.12.0 run lint
 
       - name: Run type check
-        run: yarn run typecheck
+        run: corepack yarn@4.12.0 run typecheck
 
       - name: Run tests
-        run: yarn run test:coverage
+        run: corepack yarn@4.12.0 run test:coverage
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -145,10 +145,10 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: corepack yarn@4.12.0 install --immutable
 
       - name: Build package
-        run: yarn run build
+        run: corepack yarn@4.12.0 run build
 
       - name: Check bundle size
         run: |
@@ -161,6 +161,6 @@ jobs:
 
       - name: Verify exports
         run: |
-          yarn node --input-type=module -e "import * as pkg from './dist/index.js'; console.log('✓ ESM import works'); console.log('Exports:', Object.keys(pkg).join(', '))"
-          yarn node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+          corepack yarn@4.12.0 node --input-type=module -e "import * as pkg from './dist/index.js'; console.log('✓ ESM import works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+          corepack yarn@4.12.0 node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works'); console.log('Exports:', Object.keys(pkg).join(', '))"
         shell: bash

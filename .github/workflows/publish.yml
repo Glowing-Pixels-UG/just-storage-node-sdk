@@ -31,10 +31,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-corepack-24-yarn-
 
-      - name: Ensure Yarn (Corepack healthy or fallback)
+      - name: Ensure Corepack & Yarn (install Corepack if missing)
         run: |
           set -euo pipefail
           URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "Corepack not found; installing corepack globally via npm"
+            npm install -g corepack
+          fi
 
           if curl -sSfI "$URL"; then
             echo "Registry reachable; enabling corepack and preparing yarn"
@@ -58,19 +63,19 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: corepack yarn@4.12.0 install --immutable
 
       - name: Run tests
-        run: yarn run test
+        run: corepack yarn@4.12.0 run test
 
       - name: Run linter
-        run: yarn run lint
+        run: corepack yarn@4.12.0 run lint
 
       - name: Build package
-        run: yarn run build
+        run: corepack yarn@4.12.0 run build
 
       - name: Publish to npm (with provenance)
-        run: yarn npm publish --access public --provenance
+        run: corepack yarn@4.12.0 npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
