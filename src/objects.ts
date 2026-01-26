@@ -44,11 +44,20 @@ export class ObjectsAPI extends BaseService {
    */
   private waitForStream(stream: Readable): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const onEnd = (): void => { cleanup(); resolve(); };
-      const onFinish = (): void => { cleanup(); resolve(); };
-      const onError = (err: unknown): void => { cleanup(); reject(err as Error); };
+      const onEnd = (): void => {
+        cleanup();
+        resolve();
+      };
+      const onFinish = (): void => {
+        cleanup();
+        resolve();
+      };
+      const onError = (err: unknown): void => {
+        cleanup();
+        reject(err as Error);
+      };
 
-      function cleanup() {
+      function cleanup(): void {
         try {
           stream.removeListener('end', onEnd);
         } catch {
@@ -135,7 +144,7 @@ export class ObjectsAPI extends BaseService {
     data: ReadableStream<Uint8Array> | Readable | Uint8Array,
     options: UploadOptions & { calculateChecksum?: boolean },
   ): Promise<StoredObject> {
-    const prepared = await this.prepareUpload(data, options);
+    const prepared = this.prepareUpload(data, options);
     const { validated, headers, body, hashStreamRef } = prepared;
     let clientChecksum = prepared.clientChecksum;
 

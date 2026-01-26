@@ -146,6 +146,8 @@
 
 ## Phase 4: Testing & Quality 🧪 (Partially Complete)
 
+- [x] Ensure lint and typecheck pass across the project (lint script restricted to source/tests/examples; fixed violations)
+
 ### Unit Tests
 
 - [x] **Core modules**
