@@ -55,10 +55,11 @@
   - [ ] Support resumable uploads (store state)
   - [ ] Add ETag collection and final commit
   - [ ] Implement cleanup on failure
-- [ ] **Add client-side checksum calculation**
-  - [ ] SHA-256 hash during upload (partial support implemented for Buffer/Node Readable planned)
-  - [ ] Verify against server-provided hash
-  - [ ] Add ChecksumMismatchError handling (plan to implement after checksum calculation support)
+- [x] **Add client-side checksum calculation (partial)**
+  - [x] SHA-256 hash during upload (Buffer and Node Readable supported)
+  - [x] Verify against server-provided hash
+  - [x] Add ChecksumMismatchError handling
+  - [ ] Web ReadableStream checksum calculation (not supported)
 
 ### Download Operations
 
@@ -67,8 +68,8 @@
 - [x] Range request support
 - [x] Stream response handling
 - [x] Extract metadata from headers
-- [ ] **Add integrity verification**
-  - [ ] Optional checksum verification
+- [ ] **Add integrity verification (planned)**
+  - [ ] Optional checksum verification on download
   - [ ] Stream transformation for hashing
   - [ ] Throw ChecksumMismatchError on mismatch
 
@@ -84,19 +85,20 @@
 ### Delete Operations
 
 - [x] Basic delete by object ID
-- [ ] **Batch delete operations**
-  - [ ] Delete multiple objects in one call
-  - [ ] Add concurrency control
-  - [ ] Return detailed results per object
+- [x] **Batch delete operations**
+  - [x] Delete multiple objects in one call
+  - [x] Add concurrency control
+  - [x] Return detailed results per object
+  - [ ] Add unit tests for `batchDelete` (missing)
 
 ### Health & Metadata
 
-- [ ] **Implement health check endpoint**
-  - [ ] GET /health
-  - [ ] Parse HealthResponse
-- [ ] **Implement readiness check**
-  - [ ] GET /readiness
-  - [ ] Parse ReadinessResponse
+- [x] **Implement health check endpoint**
+  - [x] GET /health
+  - [x] Parse HealthResponse
+- [x] **Implement readiness check**
+  - [x] GET /readiness
+  - [x] Parse ReadinessResponse
 - [ ] **Add service metadata**
   - [ ] Get API version
   - [ ] Get service capabilities
@@ -146,16 +148,19 @@
 
 ### Unit Tests
 
-- [ ] **Core modules**
-  - [ ] Transport layer (with undici MockAgent)
-  - [ ] Retry logic and backoff calculation
-  - [ ] Error creation and mapping
+- [x] **Core modules**
+  - [x] Transport layer (with undici MockAgent)
+  - [x] Retry logic and backoff calculation
+  - [x] Error creation and mapping
   - [ ] Client configuration validation
 - [ ] **API operations**
-  - [ ] Upload (all input types)
+  - [x] Upload (buffer, Node Readable, checksum tests)
   - [ ] Download (with and without range)
-  - [ ] List and pagination
+  - [x] List and pagination
   - [ ] Delete operations
+  - [ ] Add unit tests for `batchDelete`
+  - [ ] Add unit tests for multipart upload
+  - [ ] Add unit tests for download integrity verification
 - [ ] **Edge cases**
   - [ ] Network errors and recovery
   - [ ] Timeout handling
@@ -298,10 +303,10 @@
 ## Current Sprint Focus
 
 1. Complete multipart upload implementation
-2. Add comprehensive unit tests
-3. Set up integration test infrastructure
-4. Complete JSDoc documentation
-5. Configure GitHub Actions CI
+2. Add targeted unit tests (multipart, `batchDelete`, download integrity)
+3. Set up integration test infrastructure (MinIO/JustStorage fixture)
+4. Complete JSDoc documentation and TypeDoc config
+5. Configure GitHub Actions CI and coverage reporting
 
 ## Next Milestone: v1.0.0
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/await-thenable -- false-positive with Node stream typings; helper wrappers are used for type-safety */
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { z } from 'zod';
@@ -37,6 +38,12 @@ type UploadOptionsValidated = z.infer<typeof UploadOptionsNormalizedSchema>;
 export class ObjectsAPI extends BaseService {
   constructor(client: StorageClient) {
     super(client);
+  }
+
+  // Helper to provide a well-typed wrapper around stream/promises.finished
+  // Avoids inline complex casts and helps static analysis recognize Promise return
+  private finishedAsPromise(stream: Readable): Promise<void> {
+    return (finished as unknown as (s: Readable) => Promise<void>)(stream);
   }
 
   private buildQuery(params: Record<string, string | number | undefined>): string {
@@ -128,10 +135,8 @@ export class ObjectsAPI extends BaseService {
     const json: unknown = await response.json();
 
     if (hashStreamRef) {
-      // finished() should return a Promise<void>, but some type environments may be conservative
-      // finished() should return a Promise<void>, but some type environments may be conservative
-      // eslint-disable-next-line @typescript-eslint/await-thenable
-      await (finished(hashStreamRef) as Promise<void>);
+      // Await the stream completion via the typed helper to satisfy static checks
+      await Promise.resolve(this.finishedAsPromise(hashStreamRef));
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
       if (!clientChecksum) clientChecksum = finalChecksum;

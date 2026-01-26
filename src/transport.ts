@@ -83,14 +83,14 @@ export class Transport {
       // Normalize request body to Node Readable / Buffer / string
       let body: string | Uint8Array | Buffer | Readable | undefined;
       if (options.body) {
-        // Detect WHATWG ReadableStream by checking getReader at runtime.
-        // Use a local eslint-disable for the narrow any usage and member access required to bridge DOM/Node types safely.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
-        if (typeof (options.body as any).getReader === 'function') {
-          // Convert WHATWG ReadableStream -> Node Readable
-          // `fromWeb` expects Node's web ReadableStream type; cast to `any` to bridge DOM/Node TS distinctions
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument
-          body = Readable.fromWeb(options.body as any);
+        // Detect WHATWG ReadableStream by checking getReader at runtime using a lightweight type guard
+        type MaybeWithGetReader = { getReader?: unknown };
+        const isWebReadable = (v: unknown): v is ReadableStream<Uint8Array> =>
+          typeof (v as MaybeWithGetReader).getReader === 'function';
+
+        if (isWebReadable(options.body)) {
+          // Convert WHATWG ReadableStream -> Node Readable using Node's `Readable.fromWeb`
+          body = Readable.fromWeb(options.body as unknown as globalThis.ReadableStream<Uint8Array>);
         } else {
           body = options.body as string | Uint8Array | Buffer | Readable;
         }
@@ -177,10 +177,9 @@ export class Transport {
     userSignal: AbortSignal | undefined,
     timeoutSignal: AbortSignal,
   ): { signal: AbortSignal; cleanup?: () => void } {
-    // Prefer AbortSignal.any when available
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
-    const any = (AbortSignal as any).any;
-    if (typeof any === 'function') {
+    // Prefer AbortSignal.any when available (safely introspect without `any`)
+    const maybeAny = (AbortSignal as unknown as { any?: unknown }).any;
+    if (typeof maybeAny === 'function') {
       try {
         return {
           signal: AbortSignal.any([timeoutSignal, ...(userSignal ? [userSignal] : [])]),

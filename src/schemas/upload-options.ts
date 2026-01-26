@@ -8,20 +8,17 @@ import { StorageClassSchema } from './storage-class.js';
  * Metadata codec for bidirectional JSON string <-> Record serialization.
  * Codecs enable safe round-trip encoding/decoding at network boundaries.
  */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const MetadataCodec = z.codec(z.string(), z.record(z.string(), z.unknown()), {
-  decode: (val: string) => {
+  decode: (val: string, _payload?: unknown): Record<string, unknown> => {
     try {
       return JSON.parse(val) as Record<string, unknown>;
     } catch (err) {
-      // In Zod v4, codec decode errors should be thrown, not pushed to ctx.
-      // The codec layer handles them appropriately.
       throw new Error(
         `Invalid JSON metadata: ${err instanceof Error ? err.message : 'invalid json'}`,
       );
     }
   },
-  encode: (obj: Record<string, unknown>) => JSON.stringify(obj),
+  encode: (obj: Record<string, unknown>): string => JSON.stringify(obj),
 });
 
 /**
@@ -118,9 +115,11 @@ export const UploadOptionsWireSchema = z.object({
   metadata: z.string().optional(), // JSON string in header
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptionsSchema, {
-  decode: (wire) => {
+  decode: (
+    wire: z.input<typeof UploadOptionsWireSchema>,
+    _payload?: unknown,
+  ): z.output<typeof UploadOptionsSchema> => {
     const parsedMeta = wire.metadata ? MetadataCodec.decode(wire.metadata) : undefined;
     return UploadOptionsSchema.parse({
       namespace: wire.namespace,
@@ -131,7 +130,9 @@ export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptions
       metadata: parsedMeta,
     });
   },
-  encode: (domain) => ({
+  encode: (
+    domain: z.output<typeof UploadOptionsSchema>,
+  ): z.input<typeof UploadOptionsWireSchema> => ({
     namespace: domain.namespace,
     tenant_id: domain.tenantId,
     key: domain.key,

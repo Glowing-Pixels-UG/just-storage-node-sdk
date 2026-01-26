@@ -13,8 +13,8 @@ export const IsoDatetimeCodec = z.codec(
   z.string().datetime(), // wire format (JSON)
   z.date(), // app/domain format
   {
-    decode: (iso: string) => new Date(iso),
-    encode: (date: Date) => date.toISOString(),
+    decode: (iso: string, _payload?: unknown): Date => new Date(iso),
+    encode: (date: Date): string => date.toISOString(),
   },
 );
 
