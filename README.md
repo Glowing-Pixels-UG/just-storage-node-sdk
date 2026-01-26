@@ -25,26 +25,26 @@ npm install @just-storage/node-sdk
 
 **Requirements:**
 
-- Node.js >= 18 < 24 (Legacy Node 18 Branch)
+- Node.js >= 20 < 24 (Legacy Node 20 Branch)
 - Optional: Zod >= 4.3.6 (for runtime validation)
 
-> **Note**: This is the legacy Node 18 branch. For Node 24+ support with modern features, see the [main branch](https://github.com/Glowing-Pixels-UG/just-storage-node-sdk/tree/main).
+> **Note**: This is the legacy Node 20 branch. For Node 24+ support with modern features, see the [main branch](https://github.com/Glowing-Pixels-UG/just-storage-node-sdk/tree/main).
 
-## Docker Testing
+## Docker Testing (Node 20)
 
 Test the SDK in an isolated Docker environment with the correct Node version:
 
 ```bash
-# Build test image
-npm run docker:build
+# Build Node 20 test image
+docker compose -f docker-compose.node20.yml build
 
-# Run all tests
-npm run docker:all
+# Run all tests on Node 20
+docker compose -f docker-compose.node20.yml run --rm all
 
 # Run specific checks
-npm run docker:test        # unit tests only
-npm run docker:typecheck   # TypeScript type checking
-npm run docker:tsd         # type contract tests
+docker compose -f docker-compose.node20.yml run --rm test        # unit tests only
+docker compose -f docker-compose.node20.yml run --rm typecheck   # TypeScript type checking
+docker compose -f docker-compose.node20.yml run --rm tsd         # type contract tests
 ```
 
 ## Quick Start
