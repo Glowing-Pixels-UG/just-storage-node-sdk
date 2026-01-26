@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { expectAssignable } from 'tsd';
+import { expectAssignable, expectError } from 'tsd';
 
 // Import types from the built package (dist/index.d.ts)
 // tsd tests the published type definitions, not the source
@@ -36,7 +36,5 @@ expectAssignable<Promise<{ stream: ReadableStream<Uint8Array>; metadata: unknown
 );
 
 // Ensure wrong options are rejected (should be compile-time errors)
-// @ts-expect-error - invalid argument types (number is not allowed)
-void client.objects.upload(123, { namespace: 'ns', tenantId: 't' });
-// @ts-expect-error - invalid argument types (number is not allowed)
-void client.objects.download({ objectId: 123, tenantId: 't' });
+expectError(client.objects.upload(123, { namespace: 'ns', tenantId: 't' }));
+expectError(client.objects.download({ objectId: 123, tenantId: 't' }));
