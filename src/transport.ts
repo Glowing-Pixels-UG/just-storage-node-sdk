@@ -66,15 +66,12 @@ export class Transport {
 
     // Create a timeout controller and ensure we can identify timeouts
     const timeoutController = new AbortController();
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
     // Attach a DOMException-based abort reason so we can distinguish timeouts
-    timeoutId = setTimeout(() => {
-      try {
-        // Some Node versions accept a reason; wrap in try/catch for compatibility
-        // @ts-ignore DOMException available in Node 18+
+    const timeoutId = setTimeout(() => {
+      // Use feature detection instead of @ts-ignore to avoid ts-ignore and ensure clarity
+      if (typeof DOMException === 'function') {
         timeoutController.abort(new DOMException(`Timeout after ${timeout}ms`, 'TimeoutError'));
-      } catch (e) {
+      } else {
         timeoutController.abort();
       }
     }, timeout);
@@ -202,10 +199,14 @@ export class Transport {
     const cleanup = (): void => {
       try {
         userSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch {}
+      } catch (err) {
+        // ignore errors while removing listeners
+      }
       try {
         timeoutSignal.removeEventListener('abort', onAbort as EventListener);
-      } catch {}
+      } catch (err) {
+        // ignore errors while removing listeners
+      }
     };
 
     return { signal: controller.signal, cleanup };
