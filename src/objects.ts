@@ -361,18 +361,27 @@ export class ObjectsAPI extends BaseService {
         }),
       );
 
-      results.forEach((result, idx) => {
+      for (let idx = 0; idx < results.length; idx++) {
+        const result = results[idx];
         const objectId = chunk[idx];
+
         if (objectId === undefined) {
           failed.push({ objectId: `<unknown-${idx}>`, error: 'Missing object id' });
-          return;
+          continue;
+        }
+
+        if (result === undefined) {
+          failed.push({ objectId, error: 'Missing result' });
+          continue;
         }
 
         if (result.status === 'fulfilled') {
           succeeded.push(objectId);
-        } else {
-          const r = result as PromiseRejectedResult;
-          const err: unknown = r.reason;
+          continue;
+        }
+
+        if (result.status === 'rejected') {
+          const err: unknown = result.reason;
 
           let msg: string;
           if (err instanceof Error) {
@@ -390,8 +399,12 @@ export class ObjectsAPI extends BaseService {
           }
 
           failed.push({ objectId, error: msg });
+          continue;
         }
-      });
+
+        // Should not happen, but handle defensively
+        failed.push({ objectId, error: 'Unknown settlement state' });
+      }
     }
 
     return { succeeded, failed, total: objectIds.length };
