@@ -49,7 +49,6 @@ jobs:
       - name: Run tests
         run: yarn test
       - name: Run tsd (type contract tests)
-        if: github.event_name != 'pull_request'
         run: yarn check:tsd
 
   packaging:

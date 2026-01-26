@@ -49,7 +49,7 @@ jobs:
         run: yarn run build
 
       - name: Publish to npm (with provenance)
-        run: yarn npm publish --access public
+        run: yarn npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
