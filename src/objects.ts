@@ -1,9 +1,6 @@
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { z } from 'zod';
-
-// Local helper types inferred from Zod schemas
-type UploadOptionsValidated = z.infer<typeof UploadOptionsNormalizedSchema>;
 import { Sha256HashStream, sha256Hex } from './checksum.js';
 import type { StorageClient } from './client.js';
 import { ChecksumMismatchError } from './errors.js';
@@ -34,6 +31,9 @@ import type {
 } from './types.js';
 import { validate } from './validation/index.js';
 
+// Local helper types inferred from Zod schemas
+type UploadOptionsValidated = z.infer<typeof UploadOptionsNormalizedSchema>;
+
 export class ObjectsAPI extends BaseService {
   constructor(client: StorageClient) {
     super(client);
@@ -56,7 +56,8 @@ export class ObjectsAPI extends BaseService {
     body: ReadableStream<Uint8Array>;
     clientChecksum?: string | undefined;
     hashStreamRef?: Sha256HashStream | undefined;
-  } {    const validated = validate(UploadOptionsNormalizedSchema, options, 'upload options');
+  } {
+    const validated = validate(UploadOptionsNormalizedSchema, options, 'upload options');
 
     const headers: Record<string, string> = {};
     let clientChecksum: string | undefined;
@@ -70,7 +71,7 @@ export class ObjectsAPI extends BaseService {
       }
 
       body = new ReadableStream({
-        start(controller) {
+        start(controller): void {
           controller.enqueue(data);
           controller.close();
         },
@@ -105,10 +106,12 @@ export class ObjectsAPI extends BaseService {
     const { validated, headers, body, hashStreamRef } = prepared;
     let clientChecksum = prepared.clientChecksum;
 
-    const qp = new URLSearchParams(this.buildQuery({
-      namespace: validated.namespace,
-      tenant_id: validated.tenantId,
-    }));
+    const qp = new URLSearchParams(
+      this.buildQuery({
+        namespace: validated.namespace,
+        tenant_id: validated.tenantId,
+      }),
+    );
     if (validated.key) qp.set('key', validated.key);
     if (validated.storageClass) qp.set('storage_class', String(validated.storageClass));
     const params = qp.toString();
@@ -125,7 +128,7 @@ export class ObjectsAPI extends BaseService {
     const json: unknown = await response.json();
 
     if (hashStreamRef) {
-      await finished(hashStreamRef);
+      await (finished(hashStreamRef) as Promise<void>);
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
       if (!clientChecksum) clientChecksum = finalChecksum;
@@ -317,8 +320,14 @@ export class ObjectsAPI extends BaseService {
 
       results.forEach((result, idx) => {
         const objectId = chunk[idx] as string;
-        if (result.status === 'fulfilled') succeeded.push(objectId);
-        else failed.push({ objectId, error: result.reason?.message ?? 'Unknown error' });
+        if (result.status === 'fulfilled') {
+          succeeded.push(objectId);
+        } else {
+          const r = result as PromiseRejectedResult;
+          const err = r.reason;
+          const msg = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+          failed.push({ objectId, error: msg });
+        }
       });
     }
 
