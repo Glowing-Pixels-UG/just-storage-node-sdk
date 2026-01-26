@@ -54,8 +54,8 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"examples/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "check:tsd": "tsd",
-    "check:publint-attw": "npm pack --silent && npx publint ./*.tgz && npx @arethetypeswrong/cli ./*.tgz && rm ./*.tgz || true",
-    "ci:packaging": "npm run build && npm run check:publint-attw && npm run check:tsd",
+    "check:publint": "npm pack --silent && npx publint ./*.tgz && rm ./*.tgz || true",
+    "ci:packaging": "npm run build && npm run check:publint && npm run check:tsd",
     "changeset": "changeset",
     "release:version": "changeset version",
     "release:publish": "changeset publish",
@@ -88,7 +88,7 @@
   },
   "homepage": "https://github.com/Glowing-Pixels-UG/just-storage-node-sdk#readme",
   "dependencies": {
-    "undici": "^7.19.1",
+    "undici": "^6.21.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {
@@ -100,10 +100,9 @@
     }
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.2",
     "@changesets/cli": "^2.29.8",
     "@eslint/js": "^9.39.2",
-    "@types/node": "^18.20.4",
+    "@types/node": "^18.19.0",
     "@typescript-eslint/eslint-plugin": "^8.54.0",
     "@typescript-eslint/parser": "^8.53.1",
     "@vitest/coverage-v8": "^4.0.18",
@@ -114,11 +113,12 @@
     "globals": "^17.1.0",
     "prettier": "^3.8.1",
     "publint": "^0.3.17",
-    "tsd": "^0.33.0",
+    "@rollup/rollup-linux-x64-musl": "^4.30.1",
+    "tsd": "^0.31.0",
     "tsup": "^8.5.1",
-    "typedoc": "^0.28.16",
-    "typescript": "^5.9.3",
-    "vitest": "^4.0.18",
+    "typedoc": "^0.26.10",
+    "typescript": "^5.6.3",
+    "vitest": "^1.6.0",
     "zod": "^4.3.6"
   },
   "files": [

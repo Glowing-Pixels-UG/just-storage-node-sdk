@@ -87,7 +87,7 @@ export class JustStorageError extends Error {
     context?: Record<string, unknown>;
     cause?: Error;
   }) {
-    super(options.message, { cause: options.cause });
+    super(options.message);
     this.name = 'JustStorageError';
     this.code = options.code;
     if (options.status !== undefined) this.status = options.status;

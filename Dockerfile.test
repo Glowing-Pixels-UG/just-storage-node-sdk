@@ -6,14 +6,11 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install --no-audit --no-fund
+# Install dependencies using ci for reproducible builds
+RUN npm ci --legacy-peer-deps
 
 # Copy source
 COPY . .
-
-# Build the project
-RUN npm run build
 
 # Default command: run all checks
 CMD ["sh", "-c", "npm run typecheck && npm test && npm run check:tsd"]

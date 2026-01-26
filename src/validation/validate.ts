@@ -11,7 +11,7 @@ export class ValidationError extends Error {
   public readonly code = 'VALIDATION_ERROR';
 
   constructor(message: string, options?: { zodError?: z.ZodError; cause?: Error }) {
-    super(message, { cause: options?.cause });
+    super(message);
     this.name = 'ValidationError';
     this.zodError = options?.zodError ?? undefined;
 
