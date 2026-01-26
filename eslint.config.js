@@ -35,6 +35,10 @@ export default defineConfig([
       reportUnusedDisableDirectives: 'warn',
     },
     rules: {
+      // Turn off conflicting base rules; use TypeScript-aware rules instead
+      'no-unused-vars': 'off',
+      'no-undef': 'off',
+
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
@@ -52,6 +56,11 @@ export default defineConfig([
   // more relaxed rules for tests and examples
   {
     files: ['tests/**/*', 'test-d/**/*', 'examples/**/*', '**/*.test.ts'],
+    languageOptions: {
+      globals: {
+        ...globals.mocha,
+      },
+    },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',

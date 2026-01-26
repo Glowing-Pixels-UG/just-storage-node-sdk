@@ -103,6 +103,7 @@
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-prettier": "^5.5.5",
     "fast-check": "^4.5.3",
+    "globals": "^17.1.0",
     "prettier": "^3.5.0",
     "publint": "^0.3.17",
     "tsd": "^0.33.0",
