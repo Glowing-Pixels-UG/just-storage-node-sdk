@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { Readable } from 'stream';
 import { ConfigurationError } from './errors.js';
 import { RetryHandler, isIdempotentMethod } from './retry.js';
 import type { RequestOptions as TransportRequestOptions } from './transport.js';

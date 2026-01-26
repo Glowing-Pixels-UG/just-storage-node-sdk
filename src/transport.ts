@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { Readable } from 'stream';
 import { Agent, request } from 'undici';
 import { AbortError, createErrorFromResponse, NetworkError, TimeoutError } from './errors.js';
 import type { TransportConfig } from './types.js';

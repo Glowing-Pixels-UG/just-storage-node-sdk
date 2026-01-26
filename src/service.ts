@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { Readable } from 'stream';
 import type { StorageClient } from './client.js';
 
 type BodyInput = Uint8Array | Readable | ReadableStream<Uint8Array> | Record<string, unknown>;
