@@ -114,7 +114,7 @@ export class Transport {
       }
 
       const response = await request(url, {
-        method: options.method,
+        method: options.method as unknown as any,
         headers,
         body: body ?? null,
         signal,
@@ -216,12 +216,12 @@ export class Transport {
 
     const cleanup = (): void => {
       try {
-        userSignal.removeEventListener('abort', onAbort as EventListener);
+        userSignal.removeEventListener('abort', onAbort as (this: any, ev?: unknown) => void);
       } catch {
         // ignore errors while removing listeners
       }
       try {
-        timeoutSignal.removeEventListener('abort', onAbort as EventListener);
+        timeoutSignal.removeEventListener('abort', onAbort as (this: any, ev?: unknown) => void);
       } catch {
         // ignore errors while removing listeners
       }

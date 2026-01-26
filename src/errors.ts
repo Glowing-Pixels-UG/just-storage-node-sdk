@@ -88,6 +88,10 @@ export class JustStorageError extends Error {
     cause?: Error;
   }) {
     super(options.message);
+    // Assign `cause` manually for environments where Error constructor doesn't accept options
+    if (options.cause !== undefined) {
+      (this as any).cause = options.cause;
+    }
     this.name = 'JustStorageError';
     this.code = options.code;
     if (options.status !== undefined) this.status = options.status;

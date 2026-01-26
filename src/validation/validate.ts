@@ -12,6 +12,10 @@ export class ValidationError extends Error {
 
   constructor(message: string, options?: { zodError?: z.ZodError; cause?: Error }) {
     super(message);
+    // support optional `cause` in older Node versions
+    if (options?.cause !== undefined) {
+      (this as any).cause = options.cause;
+    }
     this.name = 'ValidationError';
     this.zodError = options?.zodError ?? undefined;
 

@@ -3,7 +3,7 @@ import { expectAssignable, expectError } from 'tsd';
 
 // Import types from the built package (dist/index.d.ts)
 // tsd tests the published type definitions, not the source
-import type { StorageClient, StoredObject } from '..';
+import type { StorageClient, StoredObject } from '../dist/index.js';
 
 declare const client: StorageClient;
 declare const uint8: Uint8Array;
