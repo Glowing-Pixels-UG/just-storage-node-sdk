@@ -178,7 +178,7 @@ export class Transport {
     timeoutSignal: AbortSignal,
   ): { signal: AbortSignal; cleanup?: () => void } {
     // Prefer AbortSignal.any when available
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
     const any = (AbortSignal as any).any;
     if (typeof any === 'function') {
       try {

@@ -129,8 +129,8 @@ export class ObjectsAPI extends BaseService {
 
     if (hashStreamRef) {
       // finished() should return a Promise<void>, but some type environments may be conservative
-      // eslint-disable-next-line @typescript-eslint/await-thenable
-      await finished(hashStreamRef);
+      // Explicitly assert as Promise<void> to satisfy await-thenable
+      await (finished(hashStreamRef) as Promise<void>);
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
       if (!clientChecksum) clientChecksum = finalChecksum;
@@ -325,8 +325,8 @@ export class ObjectsAPI extends BaseService {
         if (result.status === 'fulfilled') {
           succeeded.push(objectId);
         } else {
-          const r = result;
-          const err = r.reason;
+          const r = result as PromiseRejectedResult;
+          const err: unknown = r.reason;
           const msg = err instanceof Error ? err.message : String(err ?? 'Unknown error');
           failed.push({ objectId, error: msg });
         }

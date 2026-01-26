@@ -81,9 +81,9 @@ export const CreateApiKeyCodec = z.codec(CreateApiKeyWireSchema, CreateApiKeyReq
   encode: (domain: z.output<typeof CreateApiKeyRequestSchema>) => ({
     name: domain.name,
     description: domain.description,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
     permissions: domain.permissions
-      ? ApiKeyPermissionsSchema.parse(domain.permissions as any)
+      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        ApiKeyPermissionsSchema.parse(domain.permissions as any)
       : undefined,
     expires_at: domain.expiresAt
       ? domain.expiresAt instanceof Date
@@ -107,9 +107,9 @@ export const UpdateApiKeyCodec = z.codec(UpdateApiKeyWireSchema, UpdateApiKeyReq
   encode: (domain: z.output<typeof UpdateApiKeyRequestSchema>) => ({
     name: domain.name,
     description: domain.description,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
     permissions: domain.permissions
-      ? ApiKeyPermissionsSchema.parse(domain.permissions as any)
+      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        ApiKeyPermissionsSchema.parse(domain.permissions as any)
       : undefined,
     is_active: domain.isActive,
     expires_at: domain.expiresAt
