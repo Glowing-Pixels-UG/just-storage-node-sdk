@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { Readable } from 'stream';
 import { z } from 'zod';
 import { Sha256HashStream, sha256Hex } from './checksum.js';
 import type { StorageClient } from './client.js';

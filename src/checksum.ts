@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { Transform, TransformCallback } from 'node:stream';
+import { createHash } from 'crypto';
+import { Transform, TransformCallback } from 'stream';
 
 /**
  * Transform stream that computes SHA-256 hash for passing data
