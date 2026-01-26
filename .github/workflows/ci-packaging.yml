@@ -37,10 +37,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-corepack-${{ matrix.node-version }}-yarn-
 
-      - name: Ensure Yarn (Corepack healthy or fallback)
+      - name: Ensure Corepack & Yarn (install Corepack if missing)
         run: |
           set -euo pipefail
           URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+          # Ensure corepack exists (Node 25 does not bundle Corepack)
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "Corepack not found; installing corepack globally via npm"
+            npm install -g corepack
+          fi
 
           # If the registry is reachable, prefer Corepack with retries
           if curl -sSfI "$URL"; then
@@ -50,13 +56,12 @@ jobs:
             done
 
           else
-            echo "Registry unreachable; attempting to use committed tarball or npm fallback"
+            echo "Registry unreachable; attempting to use committed tarball"
             if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
               echo "Installing from committed tarball"
               corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
             else
-              echo "Falling back to npm install -g yarn@4.12.0"
-              npm install -g yarn@4.12.0
+              echo "No fallback tarball found; Corepack will fail if not cached"
             fi
           fi
           yarn -v
@@ -107,6 +112,11 @@ jobs:
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
             set -euo pipefail
             URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+            if ! command -v corepack >/dev/null 2>&1; then
+              echo "Corepack not found; installing corepack globally via npm"
+              npm install -g corepack
+            fi
 
             if curl -sSfI "$URL"; then
               echo "Registry reachable; enabling corepack and preparing yarn"
