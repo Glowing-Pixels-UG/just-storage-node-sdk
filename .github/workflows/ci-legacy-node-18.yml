@@ -1,0 +1,34 @@
+name: Legacy Node 18 CI
+
+on:
+  push:
+    branches: [legacy/node-18]
+  pull_request:
+    branches: [legacy/node-18]
+
+jobs:
+  test:
+    name: Test on Node 18 (npm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Node.js 18
+        uses: actions/setup-node@v6
+        with:
+          node-version: 18
+
+      - name: Install (npm)
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tsd (type contract tests)
+        run: npm run check:tsd

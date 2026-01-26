@@ -39,9 +39,9 @@
     }
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=18 <24"
   },
-  "packageManager": "yarn@4.12.0",
+  "packageManager": "npm@9",
   "scripts": {
     "build": "tsup",
     "build:watch": "tsup --watch",
@@ -83,7 +83,6 @@
   },
   "homepage": "https://github.com/Glowing-Pixels-UG/just-storage-node-sdk#readme",
   "dependencies": {
-    "@types/node": "^25.0.10",
     "undici": "^7.19.1",
     "zod": "^4.3.6"
   },
@@ -99,7 +98,7 @@
     "@arethetypeswrong/cli": "^0.18.2",
     "@changesets/cli": "^2.29.8",
     "@eslint/js": "^9.39.2",
-    "@types/node": "^25.0.10",
+    "@types/node": "^18.20.4",
     "@typescript-eslint/eslint-plugin": "^8.54.0",
     "@typescript-eslint/parser": "^8.53.1",
     "@vitest/coverage-v8": "^4.0.18",
@@ -131,9 +130,7 @@
     "directory": "test-d",
     "compilerOptions": {
       "lib": [
-        "ES2024",
-        "DOM",
-        "DOM.Iterable"
+        "ES2021"
       ],
       "types": [
         "node",
