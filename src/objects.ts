@@ -394,8 +394,17 @@ export class ObjectsAPI extends BaseService {
             } catch {
               msg = 'Unknown error';
             }
-          } else {
+          } else if (typeof err === 'string') {
+            msg = err;
+          } else if (
+            typeof err === 'number' ||
+            typeof err === 'boolean' ||
+            typeof err === 'bigint' ||
+            typeof err === 'symbol'
+          ) {
             msg = String(err);
+          } else {
+            msg = 'Unknown error';
           }
 
           failed.push({ objectId, error: msg });
