@@ -1,0 +1,13 @@
+# Default owners for everything in the repo
+
+* @damirmukimov
+
+# Specific ownership patterns
+
+/.github/ @damirmukimov
+/package.json @damirmukimov
+/tsconfig.json @damirmukimov
+
+# Protect CODEOWNERS itself
+
+/.github/CODEOWNERS @damirmukimov
