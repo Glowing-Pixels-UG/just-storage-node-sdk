@@ -46,8 +46,8 @@ export const StoredObjectSchema = z.object({
  */
 export const StoredObjectEnhancedSchema = StoredObjectSchema.transform((obj) => ({
   ...obj,
-  isActive: obj.status === 'COMMITTED',
-  isDeleted: obj.status === 'DELETED',
+  isActive: String(obj.status) === 'COMMITTED',
+  isDeleted: String(obj.status) === 'DELETED',
   sizeKB: obj.size_bytes ? Math.round(obj.size_bytes / 1024) : null,
   sizeMB: obj.size_bytes ? (obj.size_bytes / (1024 * 1024)).toFixed(2) : null,
 }));

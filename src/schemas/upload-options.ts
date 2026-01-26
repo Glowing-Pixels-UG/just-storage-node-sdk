@@ -8,6 +8,7 @@ import { StorageClassSchema } from './storage-class.js';
  * Metadata codec for bidirectional JSON string <-> Record serialization.
  * Codecs enable safe round-trip encoding/decoding at network boundaries.
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const MetadataCodec = z.codec(z.string(), z.record(z.string(), z.unknown()), {
   decode: (val: string) => {
     try {
@@ -100,10 +101,8 @@ export const UploadOptionsNormalizedSchema = z.preprocess((data: unknown) => {
     return {
       ...obj,
       namespace:
-        typeof obj['namespace'] === 'string'
-          ? (obj['namespace'] as string).toLowerCase()
-          : obj['namespace'],
-      key: typeof obj['key'] === 'string' ? (obj['key'] as string).trim() : obj['key'],
+        typeof obj['namespace'] === 'string' ? obj['namespace'].toLowerCase() : obj['namespace'],
+      key: typeof obj['key'] === 'string' ? obj['key'].trim() : obj['key'],
     };
   }
   return data;
@@ -119,6 +118,7 @@ export const UploadOptionsWireSchema = z.object({
   metadata: z.string().optional(), // JSON string in header
 });
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const UploadOptionsCodec = z.codec(UploadOptionsWireSchema, UploadOptionsSchema, {
   decode: (wire) => {
     const parsedMeta = wire.metadata ? MetadataCodec.decode(wire.metadata) : undefined;

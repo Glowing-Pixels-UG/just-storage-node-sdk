@@ -69,6 +69,7 @@ export const UpdateApiKeyWireSchema = z.object({
 /**
  * Codecs: wire (snake_case JSON) <-> domain (camelCase) request shapes
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const CreateApiKeyCodec = z.codec(CreateApiKeyWireSchema, CreateApiKeyRequestSchema, {
   decode: (wire: z.input<typeof CreateApiKeyWireSchema>) =>
     CreateApiKeyRequestSchema.parse({
@@ -89,6 +90,7 @@ export const CreateApiKeyCodec = z.codec(CreateApiKeyWireSchema, CreateApiKeyReq
   }),
 } as unknown as any);
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const UpdateApiKeyCodec = z.codec(UpdateApiKeyWireSchema, UpdateApiKeyRequestSchema, {
   decode: (wire: z.input<typeof UpdateApiKeyWireSchema>) =>
     UpdateApiKeyRequestSchema.parse({

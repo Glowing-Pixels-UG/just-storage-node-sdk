@@ -47,6 +47,7 @@ export const SearchRequestWireSchema = z.object({
 /**
  * Codec: wire (snake_case JSON) <-> domain (camelCase) SearchRequest
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
 export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequestSchema, {
   decode: (wire: z.input<typeof SearchRequestWireSchema>) => {
     const mapped = {
@@ -73,8 +74,8 @@ export const SearchRequestCodec = z.codec(SearchRequestWireSchema, SearchRequest
     if (domain.contentType !== undefined) out['content_type'] = domain.contentType;
     if (domain.storageClass !== undefined) out['storage_class'] = domain.storageClass;
     if (domain.sizeRange !== undefined) out['size_range'] = domain.sizeRange;
-    if (domain.limit !== undefined) out['limit'] = domain.limit as number;
-    if (domain.offset !== undefined) out['offset'] = domain.offset as number;
+    if (domain.limit !== undefined) out['limit'] = domain.limit;
+    if (domain.offset !== undefined) out['offset'] = domain.offset;
 
     return out;
   },
