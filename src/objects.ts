@@ -1,6 +1,4 @@
-/* eslint-disable @typescript-eslint/await-thenable -- false-positive with Node stream typings; helper wrappers are used for type-safety */
 import { Readable } from 'node:stream';
-import { finished } from 'node:stream/promises';
 import { z } from 'zod';
 import { Sha256HashStream, sha256Hex } from './checksum.js';
 import type { StorageClient } from './client.js';
@@ -40,10 +38,38 @@ export class ObjectsAPI extends BaseService {
     super(client);
   }
 
-  // Helper to provide a well-typed wrapper around stream/promises.finished
-  // Avoids inline complex casts and helps static analysis recognize Promise return
-  private finishedAsPromise(stream: Readable): Promise<void> {
-    return (finished as unknown as (s: Readable) => Promise<void>)(stream);
+  /**
+   * Wait for a readable stream to be finished (end/finish or error).
+   * Provides a clear Promise<void> wrapper so lint/type checks accept awaits.
+   */
+  private waitForStream(stream: Readable): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const onEnd = (): void => { cleanup(); resolve(); };
+      const onFinish = (): void => { cleanup(); resolve(); };
+      const onError = (err: unknown): void => { cleanup(); reject(err as Error); };
+
+      function cleanup() {
+        try {
+          stream.removeListener('end', onEnd);
+        } catch {
+          // ignore
+        }
+        try {
+          stream.removeListener('finish', onFinish);
+        } catch {
+          // ignore
+        }
+        try {
+          stream.removeListener('error', onError);
+        } catch {
+          // ignore
+        }
+      }
+
+      stream.once('end', onEnd);
+      stream.once('finish', onFinish);
+      stream.once('error', onError);
+    });
   }
 
   private buildQuery(params: Record<string, string | number | undefined>): string {
@@ -135,8 +161,8 @@ export class ObjectsAPI extends BaseService {
     const json: unknown = await response.json();
 
     if (hashStreamRef) {
-      // Await the stream completion via the typed helper to satisfy static checks
-      await Promise.resolve(this.finishedAsPromise(hashStreamRef));
+      // Await the stream completion via a well-typed helper to avoid `await-thenable` false positives
+      await this.waitForStream(hashStreamRef);
       // compute final digest
       const finalChecksum = hashStreamRef.digestHex();
       if (!clientChecksum) clientChecksum = finalChecksum;
