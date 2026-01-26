@@ -30,7 +30,7 @@ export class BaseService {
     if (options?.signal) requestOpts.signal = options.signal;
 
     if (options?.body !== undefined) {
-      const body = options.body as BodyInput;
+      const body = options.body;
 
       if (body instanceof Uint8Array) {
         requestOpts.body = body;
@@ -46,7 +46,7 @@ export class BaseService {
     }
 
     const response = await this.client.executeRequest(method, path, requestOpts);
-    const json = await response.json();
+    const json: unknown = await response.json();
     return json as T;
   }
 

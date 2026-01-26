@@ -65,7 +65,7 @@ export class StorageClient {
    */
   async health(): Promise<HealthResponse> {
     const response = await this.executeRequest('GET', '/health', { skipRetry: false });
-    const json = await response.json();
+    const json: unknown = await response.json();
     return validate(HealthResponseSchema, json, 'health response');
   }
 
@@ -76,7 +76,7 @@ export class StorageClient {
    */
   async readiness(): Promise<ReadinessResponse> {
     const response = await this.executeRequest('GET', '/health/ready', { skipRetry: false });
-    const json = await response.json();
+    const json: unknown = await response.json();
     return validate(ReadinessResponseSchema, json, 'readiness response');
   }
 

@@ -181,7 +181,7 @@ export function formatZodError(
  * const options = validateUploadOptions(userInput);
  * ```
  */
-export function createValidator<T>(schema: z.ZodSchema<T>, context?: string) {
+export function createValidator<T>(schema: z.ZodSchema<T>, context?: string): (data: unknown) => T {
   return (data: unknown): T => validate(schema, data, context);
 }
 
@@ -191,6 +191,6 @@ export function createValidator<T>(schema: z.ZodSchema<T>, context?: string) {
  * @param schema - Zod schema to bind
  * @returns Safe validation function
  */
-export function createSafeValidator<T>(schema: z.ZodSchema<T>) {
+export function createSafeValidator<T>(schema: z.ZodSchema<T>): (data: unknown) => { success: true; data: T } | { success: false; error: z.ZodError } {
   return (data: unknown) => validateSafe(schema, data);
 }
