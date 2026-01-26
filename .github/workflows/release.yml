@@ -26,10 +26,30 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install Yarn 4.12.0 (deterministic)
+      - name: Cache Corepack
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/node/corepack
+          key: ${{ runner.os }}-corepack-24-yarn-4.12.0
+          restore-keys: |
+            ${{ runner.os }}-corepack-24-yarn-
+
+      - name: Ensure Yarn (Corepack healthy or fallback)
         run: |
-          echo "Installing yarn@4.12.0 via npm (avoids corepack remote fetch)"
-          npm install -g yarn@4.12.0
+          set -euo pipefail
+          URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+          if curl -sSfI "$URL"; then
+            echo "Registry reachable; enabling corepack and preparing yarn"
+            for i in 1 2 3; do
+              corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
+            done
+          else
+            echo "Registry unreachable; attempting fallback"
+            if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
+              corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
+            fi
+          fi
           yarn -v
 
       - name: Cache Yarn
