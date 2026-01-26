@@ -29,10 +29,37 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Enable Yarn (Corepack)
+      - name: Cache Corepack
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/node/corepack
+          key: ${{ runner.os }}-corepack-${{ matrix.node-version }}-yarn-4.12.0
+          restore-keys: |
+            ${{ runner.os }}-corepack-${{ matrix.node-version }}-yarn-
+
+      - name: Ensure Yarn (Corepack healthy or fallback)
         run: |
-          corepack enable
-          corepack prepare yarn@4.12.0 --activate
+          set -euo pipefail
+          URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+          # If the registry is reachable, prefer Corepack with retries
+          if curl -sSfI "$URL"; then
+            echo "Registry reachable; enabling corepack and preparing yarn"
+            for i in 1 2 3; do
+              corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
+            done
+
+          else
+            echo "Registry unreachable; attempting to use committed tarball or npm fallback"
+            if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
+              echo "Installing from committed tarball"
+              corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
+            else
+              echo "Falling back to npm install -g yarn@4.12.0"
+              npm install -g yarn@4.12.0
+            fi
+          fi
+          yarn -v
 
       - name: Cache Yarn
         uses: actions/cache@v5
