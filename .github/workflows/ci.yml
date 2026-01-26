@@ -6,11 +6,20 @@ on:
   pull_request:
     branches: [main]
 
+# Cancel in-progress runs for same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [24, 25]
 
@@ -22,24 +31,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: "yarn"
 
       - name: Enable Yarn (Corepack)
         run: |
           corepack enable
           corepack prepare yarn@4.12.0 --activate
 
+      - name: Cache Yarn
+        uses: actions/cache@v4
+        with:
+          path: .yarn/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
       - name: Install dependencies
-        run: yarn install --immutable --immutable-cache
+        run: yarn install --immutable
 
       - name: Run linter
-        run: yarn dlx eslint . --ext .ts
+        run: yarn run lint
 
       - name: Run type check
-        run: yarn typecheck
+        run: yarn run typecheck
 
       - name: Run tests
-        run: yarn test:coverage
+        run: yarn run test:coverage
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -61,18 +77,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: "yarn"
 
       - name: Enable Yarn (Corepack)
         run: |
           corepack enable
           corepack prepare yarn@4.12.0 --activate
 
+      - name: Cache Yarn
+        uses: actions/cache@v4
+        with:
+          path: .yarn/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
       - name: Install dependencies
-        run: yarn install --immutable --immutable-cache
+        run: yarn install --immutable
 
       - name: Build package
-        run: yarn dlx tsup
+        run: yarn run build
 
       - name: Check bundle size
         run: |
@@ -87,3 +110,4 @@ jobs:
         run: |
           node --input-type=module -e "import pkg from './dist/index.js'; console.log('✓ ESM import works')"
           node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works')"
+        shell: bash
