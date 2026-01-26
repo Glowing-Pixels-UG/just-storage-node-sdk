@@ -1,5 +1,6 @@
 {
   "root": true,
+  "ignorePatterns": ["dist", "node_modules", ".pnp.cjs", ".yarn"],
   "parser": "@typescript-eslint/parser",
   "parserOptions": {
     "ecmaVersion": 2024,
