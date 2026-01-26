@@ -2,7 +2,7 @@ name: Create Release PR (Changesets)
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
 
 # Only run one release workflow at a time
 concurrency:
