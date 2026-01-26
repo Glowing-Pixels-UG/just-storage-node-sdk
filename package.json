@@ -115,7 +115,11 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "schemas.js",
+    "validate.js",
+    "schemas.d.ts",
+    "validate.d.ts"
   ],
   "tsd": {
     "typings": "dist/index.d.ts",
