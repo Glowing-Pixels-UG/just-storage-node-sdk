@@ -362,18 +362,33 @@ export class ObjectsAPI extends BaseService {
       );
 
       results.forEach((result, idx) => {
-        const objectId = chunk[idx] as string;
+        const objectId = chunk[idx];
+        if (objectId === undefined) {
+          failed.push({ objectId: `<unknown-${idx}>`, error: 'Missing object id' });
+          return;
+        }
+
         if (result.status === 'fulfilled') {
           succeeded.push(objectId);
         } else {
           const r = result as PromiseRejectedResult;
           const err: unknown = r.reason;
-          const msg =
-            err instanceof Error
-              ? err.message
-              : typeof err === 'object'
-                ? JSON.stringify(err)
-                : String(err ?? 'Unknown error');
+
+          let msg: string;
+          if (err instanceof Error) {
+            msg = err.message;
+          } else if (err === null || err === undefined) {
+            msg = 'Unknown error';
+          } else if (typeof err === 'object') {
+            try {
+              msg = JSON.stringify(err);
+            } catch {
+              msg = 'Unknown error';
+            }
+          } else {
+            msg = String(err);
+          }
+
           failed.push({ objectId, error: msg });
         }
       });
