@@ -49,3 +49,7 @@ pnpm-lock.yaml
 
 # OS
 Thumbs.db
+# Ignore build artifacts and packages
+/dist/
+/node_modules/
+*.tgz
