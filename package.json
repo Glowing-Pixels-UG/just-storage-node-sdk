@@ -138,7 +138,9 @@
       "types": [
         "node",
         "tsd"
-      ]
+      ],
+      "moduleResolution": "nodenext",
+      "skipLibCheck": true
     }
   }
 }
