@@ -108,6 +108,6 @@ jobs:
 
       - name: Verify exports
         run: |
-          node --input-type=module -e "import pkg from './dist/index.js'; console.log('✓ ESM import works')"
-          node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works')"
+          yarn node --input-type=module -e "import pkg from './dist/index.js'; console.log('✓ ESM import works')"
+          yarn node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works')"
         shell: bash
