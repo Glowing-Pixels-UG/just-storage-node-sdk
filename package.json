@@ -61,7 +61,12 @@
     "release:publish": "changeset publish",
     "docs": "typedoc --out docs src/index.ts",
     "prepublishOnly": "npm run build && npm run test && npm run lint",
-    "clean": "rm -rf dist coverage docs"
+    "clean": "rm -rf dist coverage docs",
+    "docker:build": "docker compose -f docker-compose.test.yml build",
+    "docker:test": "docker compose -f docker-compose.test.yml run --rm test",
+    "docker:typecheck": "docker compose -f docker-compose.test.yml run --rm typecheck",
+    "docker:tsd": "docker compose -f docker-compose.test.yml run --rm tsd",
+    "docker:all": "docker compose -f docker-compose.test.yml run --rm all"
   },
   "keywords": [
     "storage",

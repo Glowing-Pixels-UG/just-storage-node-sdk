@@ -1,0 +1,19 @@
+# Test Dockerfile for legacy Node 18 branch
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install --no-audit --no-fund
+
+# Copy source
+COPY . .
+
+# Build the project
+RUN npm run build
+
+# Default command: run all checks
+CMD ["sh", "-c", "npm run typecheck && npm test && npm run check:tsd"]
