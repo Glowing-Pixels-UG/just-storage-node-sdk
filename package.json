@@ -82,7 +82,9 @@
   },
   "homepage": "https://github.com/Glowing-Pixels-UG/just-storage-node-sdk#readme",
   "dependencies": {
-    "undici": "^7.19.1"
+    "undici": "^7.19.1",
+    "zod": "^4.3.6",
+    "@types/node": "^25.0.10"
   },
   "peerDependencies": {
     "zod": "^4.3.6"
