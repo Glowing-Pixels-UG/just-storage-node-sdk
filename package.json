@@ -131,10 +131,13 @@
     "directory": "test-d",
     "compilerOptions": {
       "lib": [
-        "ES2024"
+        "ES2024",
+        "DOM",
+        "DOM.Iterable"
       ],
       "types": [
-        "node"
+        "node",
+        "tsd"
       ]
     }
   }
