@@ -30,16 +30,16 @@ jobs:
           corepack prepare yarn@4.12.0 --activate
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --immutable --immutable-cache
 
       - name: Run linter
-        run: npm run lint
+        run: yarn dlx eslint . --ext .ts
 
       - name: Run type check
-        run: npm run typecheck
+        run: yarn typecheck
 
       - name: Run tests
-        run: npm run test:coverage
+        run: yarn test:coverage
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -69,10 +69,10 @@ jobs:
           corepack prepare yarn@4.12.0 --activate
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --immutable --immutable-cache
 
       - name: Build package
-        run: npm run build
+        run: yarn dlx tsup
 
       - name: Check bundle size
         run: |
