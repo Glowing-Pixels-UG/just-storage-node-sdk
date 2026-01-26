@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "types": ["node"],
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM"],
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "strict": true
+  },
+  "include": ["test-d/**/*"]
+}
