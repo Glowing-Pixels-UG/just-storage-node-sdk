@@ -1,4 +1,7 @@
-import type { Readable } from 'node:stream';
+/// <reference types="tsd" />
+/// <reference types="node" />
+
+import type { Readable } from 'stream';
 import { expectAssignable, expectError } from 'tsd';
 
 // Import types from the built package (dist/index.d.ts)
