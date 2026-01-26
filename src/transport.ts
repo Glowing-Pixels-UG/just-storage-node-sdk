@@ -83,10 +83,13 @@ export class Transport {
       // Normalize request body to Node Readable / Buffer / string
       let body: string | Uint8Array | Buffer | Readable | undefined;
       if (options.body) {
-        const maybeWeb = options.body as Partial<ReadableStream<Uint8Array>>;
-        if (typeof (maybeWeb as any).getReader === 'function') {
+        // Detect WHATWG ReadableStream by checking getReader at runtime.
+        // Use a local eslint-disable for the narrow any usage required to bridge DOM/Node types safely.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (typeof (options.body as any).getReader === 'function') {
           // Convert WHATWG ReadableStream -> Node Readable
           // `fromWeb` expects Node's web ReadableStream type; cast to `any` to bridge DOM/Node TS distinctions
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           body = Readable.fromWeb(options.body as any);
         } else {
           body = options.body as string | Uint8Array | Buffer | Readable;
