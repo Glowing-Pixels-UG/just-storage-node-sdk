@@ -1,5 +1,5 @@
-# Test Dockerfile for legacy Node 18 branch
-FROM node:18-alpine
+# Test Dockerfile for legacy Node 20 branch
+FROM node:20-alpine
 
 WORKDIR /app
 

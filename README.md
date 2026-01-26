@@ -36,15 +36,15 @@ Test the SDK in an isolated Docker environment with the correct Node version:
 
 ```bash
 # Build Node 20 test image
-docker compose -f docker-compose.node20.yml build
+docker compose -f docker-compose.test.yml build
 
 # Run all tests on Node 20
-docker compose -f docker-compose.node20.yml run --rm all
+docker compose -f docker-compose.test.yml run --rm all
 
 # Run specific checks
-docker compose -f docker-compose.node20.yml run --rm test        # unit tests only
-docker compose -f docker-compose.node20.yml run --rm typecheck   # TypeScript type checking
-docker compose -f docker-compose.node20.yml run --rm tsd         # type contract tests
+docker compose -f docker-compose.test.yml run --rm test        # unit tests only
+docker compose -f docker-compose.test.yml run --rm typecheck   # TypeScript type checking
+docker compose -f docker-compose.test.yml run --rm tsd         # type contract tests
 ```
 
 ## Quick Start
