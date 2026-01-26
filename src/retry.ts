@@ -1,0 +1,150 @@
+import { JustStorageError, ServiceUnavailableError, TooManyRequestsError } from './errors.js';
+import type { RetryConfig } from './types.js';
+
+/**
+ * Default retry configuration.
+ */
+const DEFAULT_RETRY_CONFIG: Required<RetryConfig> = {
+  maxRetries: 3,
+  initialDelay: 100,
+  maxDelay: 10000,
+  backoffMultiplier: 2,
+  jitter: true,
+  shouldRetry: defaultShouldRetry,
+};
+
+/**
+ * Default retry condition - only retry network errors and 5xx/429.
+ */
+function defaultShouldRetry(error: Error, _attempt: number): boolean {
+  if (!(error instanceof JustStorageError)) {
+    return false;
+  }
+
+  return error.retryable;
+}
+
+/**
+ * Calculate retry delay with exponential backoff and optional jitter.
+ */
+function calculateDelay(
+  attempt: number,
+  initialDelay: number,
+  maxDelay: number,
+  multiplier: number,
+  jitter: boolean,
+): number {
+  const exponentialDelay = Math.min(initialDelay * Math.pow(multiplier, attempt), maxDelay);
+
+  if (!jitter) {
+    return exponentialDelay;
+  }
+
+  // Add jitter: randomize between 50% and 100% of calculated delay
+  return Math.floor(exponentialDelay * (0.5 + Math.random() * 0.5));
+}
+
+/**
+ * Sleep for specified milliseconds.
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Retry wrapper for async operations.
+ * Implements exponential backoff with jitter and respects Retry-After headers.
+ */
+export class RetryHandler {
+  private readonly config: Required<RetryConfig>;
+
+  constructor(config: RetryConfig = {}) {
+    this.config = { ...DEFAULT_RETRY_CONFIG, ...config };
+  }
+
+  /**
+   * Execute an operation with retry logic.
+   */
+  public async execute<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    let lastError: Error | undefined;
+    let attempt = 0;
+
+    while (attempt <= this.config.maxRetries) {
+      // Check for abort signal
+      if (signal?.aborted) {
+        throw new Error('Operation aborted');
+      }
+
+      try {
+        return await operation();
+      } catch (error) {
+        lastError = error as Error;
+
+        // Check if we should retry
+        if (attempt >= this.config.maxRetries) {
+          throw error;
+        }
+
+        if (!this.config.shouldRetry(lastError, attempt)) {
+          throw error;
+        }
+
+        // Calculate delay
+        let delay = calculateDelay(
+          attempt,
+          this.config.initialDelay,
+          this.config.maxDelay,
+          this.config.backoffMultiplier,
+          this.config.jitter,
+        );
+
+        // Respect Retry-After header if present
+        if (lastError instanceof TooManyRequestsError && lastError.retryAfter) {
+          delay = Math.max(delay, lastError.retryAfter);
+        } else if (lastError instanceof ServiceUnavailableError && lastError.retryAfter) {
+          delay = Math.max(delay, lastError.retryAfter);
+        }
+
+        // Wait before retrying
+        await sleep(delay);
+        attempt++;
+      }
+    }
+
+    // Should never reach here, but TypeScript needs this
+    throw lastError ?? new Error('Retry exhausted');
+  }
+
+  /**
+   * Wrap an async function with retry logic.
+   */
+  public wrap<TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => Promise<TResult>,
+  ): (...args: TArgs) => Promise<TResult> {
+    return async (...args: TArgs): Promise<TResult> => {
+      return this.execute(() => fn(...args));
+    };
+  }
+}
+
+/**
+ * Helper to determine if an operation is idempotent and safe to retry.
+ * GET, HEAD, DELETE are naturally idempotent.
+ * PUT/POST require idempotency keys or conditional headers.
+ */
+export function isIdempotentMethod(method: string): boolean {
+  const upperMethod = method.toUpperCase();
+  return upperMethod === 'GET' || upperMethod === 'HEAD' || upperMethod === 'DELETE';
+}
+
+/**
+ * Determine if a PUT/POST operation is safe to retry based on headers.
+ */
+export function hasSafetyMechanism(headers: Record<string, string>): boolean {
+  return !!(
+    headers['if-match'] ||
+    headers['if-none-match'] ||
+    headers['idempotency-key'] ||
+    headers['x-idempotency-key']
+  );
+}
