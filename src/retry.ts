@@ -48,8 +48,23 @@ export function calculateDelay(
 /**
  * Sleep for specified milliseconds.
  */
+/**
+ * Sleep for at least the specified number of milliseconds.
+ * Uses repeated scheduling to protect against timer truncation on some Node versions
+ * (observed flaky behavior in Node 24 where setTimeout may resolve slightly early).
+ */
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  const start = Date.now();
+  return new Promise((resolve) => {
+    const once = (): void => {
+      const elapsed = Date.now() - start;
+      if (elapsed >= ms) return resolve();
+      // Schedule remaining time, but don't trust a single timer; repeat until satisfied
+      const remaining = ms - elapsed;
+      setTimeout(once, remaining);
+    };
+    setTimeout(once, ms);
+  });
 }
 
 /**
