@@ -183,6 +183,16 @@ jobs:
         with:
           node-version: 24
 
+      - name: Check pnpm compatibility
+        if: ${{ matrix.package-manager == 'pnpm' }}
+        run: |
+          set -euo pipefail
+          PM_FIELD="$(node -e "console.log(require('./package.json').packageManager || '')" 2>/dev/null || echo '')"
+          if echo "$PM_FIELD" | grep -qi 'yarn'; then
+            echo "Project packageManager is: $PM_FIELD -> pnpm is incompatible for this repo"
+            echo "SKIP_PNPM=true" >> $GITHUB_ENV
+          fi
+
       - name: Setup package manager
         run: |
           set -euo pipefail
@@ -204,6 +214,11 @@ jobs:
             yarn -v
 
           elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if [ "${SKIP_PNPM:-false}" = "true" ]; then
+              echo "Skipping pnpm because project is pinned to another package manager"
+              exit 0
+            fi
+
             if ! command -v corepack >/dev/null 2>&1; then
               echo "Corepack not found; installing corepack globally via npm"
               npm install -g corepack
