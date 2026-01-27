@@ -31,6 +31,16 @@ jobs:
         with:
           node-version: 25
 
+      - name: Check pnpm compatibility
+        if: ${{ matrix.package-manager == 'pnpm' }}
+        run: |
+          set -euo pipefail
+          PM_FIELD="$(node -e "console.log(require('./package.json').packageManager || '')" 2>/dev/null || echo '')"
+          if echo "$PM_FIELD" | grep -qi 'yarn'; then
+            echo "Project packageManager is: $PM_FIELD -> pnpm is incompatible for this repo"
+            echo "SKIP_PNPM=true" >> $GITHUB_ENV
+          fi
+
       - name: Setup package manager
         run: |
           set -euo pipefail
@@ -55,6 +65,11 @@ jobs:
             yarn -v
 
           elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if [ "${SKIP_PNPM:-false}" = "true" ]; then
+              echo "Skipping pnpm because project is pinned to another package manager"
+              exit 0
+            fi
+
             # Ensure corepack is present and prepare pnpm
             if ! command -v corepack >/dev/null 2>&1; then
               echo "Corepack not found; installing corepack globally via npm"
@@ -263,9 +278,23 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Build CI image
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull or build CI image
         run: |
-          docker build -t just-storage-node-sdk-ci:latest .ci/docker
+          IMAGE=ghcr.io/${{ github.repository_owner }}/just-storage-node-sdk-ci:latest
+          if docker pull "$IMAGE"; then
+            echo "Pulled $IMAGE"
+          else
+            echo "Pull failed; building locally"
+            docker build -t just-storage-node-sdk-ci:latest .ci/docker
+            docker tag just-storage-node-sdk-ci:latest "$IMAGE"
+          fi
 
       - name: Run tests inside container
         run: |

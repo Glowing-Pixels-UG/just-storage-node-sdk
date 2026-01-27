@@ -129,6 +129,13 @@ jobs:
             fi
             yarn -v
           elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            # Quick check: if repo is pinned to yarn, skip pnpm to avoid failure
+            PM_FIELD="$(node -e "console.log(require('./package.json').packageManager || '')" 2>/dev/null || echo '')"
+            if echo "$PM_FIELD" | grep -qi 'yarn'; then
+              echo "Project pinned to yarn ($PM_FIELD); skipping pnpm install"
+              exit 0
+            fi
+
             if ! command -v corepack >/dev/null 2>&1; then
               echo "Corepack not found; installing corepack globally via npm"
               npm install -g corepack

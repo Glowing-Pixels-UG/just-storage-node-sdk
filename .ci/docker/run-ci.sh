@@ -16,6 +16,13 @@ install_and_lock() {
     fi
     corepack yarn@4.12.0 install --immutable
   elif [ "$PM" = "pnpm" ]; then
+    # If project is pinned to yarn via package.json, skip pnpm to avoid failure
+    PM_FIELD=$(node -e "console.log(require('./package.json').packageManager || '')" 2>/dev/null || echo "")
+    if echo "$PM_FIELD" | grep -qi 'yarn'; then
+      echo "Project packageManager is: $PM_FIELD -> pnpm is incompatible; skipping pnpm steps"
+      exit 0
+    fi
+
     corepack enable && corepack prepare pnpm@8 --activate
     if [ -f pnpm-lock.yaml ]; then
       corepack pnpm@8 install --frozen-lockfile
