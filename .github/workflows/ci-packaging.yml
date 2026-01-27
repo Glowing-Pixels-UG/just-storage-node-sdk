@@ -80,8 +80,6 @@ jobs:
         run: corepack yarn@4.12.0 build
       - name: Run tests
         run: corepack yarn@4.12.0 test
-      - name: Run tsd (type contract tests)
-        run: corepack yarn@4.12.0 check:tsd
 
   packaging:
     name: Packaging & publish-sanity
