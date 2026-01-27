@@ -30,9 +30,14 @@ install_and_lock() {
       corepack pnpm@8 install
     fi
   else
-    npm ci
+    if [ -f package-lock.json ]; then
+      npm ci
+    else
+      echo "No package-lock.json found; falling back to 'npm install'"
+      npm install
+    fi
   fi
-}
+} 
 
 run_lint_type_test() {
   if [ "$PM" = "yarn" ]; then
