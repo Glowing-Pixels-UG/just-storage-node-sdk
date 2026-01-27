@@ -18,6 +18,9 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package-manager: [yarn, npm, pnpm]
 
     steps:
       - name: Checkout code
@@ -28,7 +31,45 @@ jobs:
         with:
           node-version: 25
 
-      - name: Cache Corepack
+      - name: Setup package manager
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+            # Prefer Corepack for Yarn
+            if curl -sSfI "$URL"; then
+              echo "Registry reachable; enabling corepack and preparing yarn"
+              for i in 1 2 3; do
+                corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
+              done
+            else
+              echo "Registry unreachable; attempting to use committed tarball or skip"
+              if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
+                echo "Installing from committed tarball"
+                corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
+              else
+                echo "No fallback tarball found; Corepack will fail if not cached"
+              fi
+            fi
+            yarn -v
+
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            # Ensure corepack is present and prepare pnpm
+            if ! command -v corepack >/dev/null 2>&1; then
+              echo "Corepack not found; installing corepack globally via npm"
+              npm install -g corepack
+            fi
+            corepack enable && corepack prepare pnpm@8 --activate
+            pnpm -v
+
+          else
+            # npm is available via node installation
+            npm -v
+          fi
+
+      - name: Cache Corepack (yarn only)
+        if: matrix.package-manager == 'yarn'
         uses: actions/cache@v5
         with:
           path: ~/.cache/node/corepack
@@ -36,30 +77,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-corepack-25-yarn-
 
-      - name: Ensure Yarn (Corepack healthy or fallback)
-        run: |
-          set -euo pipefail
-          URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
-
-          # If the registry is reachable, prefer Corepack with retries
-          if curl -sSfI "$URL"; then
-            echo "Registry reachable; enabling corepack and preparing yarn"
-            for i in 1 2 3; do
-              corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
-            done
-
-          else
-            echo "Registry unreachable; attempting to use committed tarball or skip"
-            if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
-              echo "Installing from committed tarball"
-              corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
-            else
-              echo "No fallback tarball found; Corepack will fail if not cached"
-            fi
-          fi
-          yarn -v
-
-      - name: Cache Yarn
+      - name: Cache Yarn (yarn only)
+        if: matrix.package-manager == 'yarn'
         uses: actions/cache@v5
         with:
           path: .yarn/cache
@@ -67,18 +86,59 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-yarn-
 
+      - name: Cache pnpm store (pnpm only)
+        if: matrix.package-manager == 'pnpm'
+        uses: actions/cache@v5
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+
       - name: Install dependencies
-        run: corepack yarn@4.12.0 install --immutable
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 install --immutable
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            # Try frozen install if lockfile exists, otherwise fall back to normal install
+            if [ -f pnpm-lock.yaml ]; then
+              corepack pnpm@8 install --frozen-lockfile
+            else
+              corepack pnpm@8 install
+            fi
+          else
+            npm ci
+          fi
 
       - name: Run linter
-        # Lint failures should fail the CI to enforce code quality. Previously this step used `continue-on-error: true`, which hid lint issues.
-        run: corepack yarn@4.12.0 run lint
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 run lint
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm run lint
+          else
+            npm run lint
+          fi
 
       - name: Run type check
-        run: corepack yarn@4.12.0 run typecheck
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 run typecheck
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm run typecheck
+          else
+            npm run typecheck
+          fi
 
       - name: Run tests
-        run: corepack yarn@4.12.0 run test:coverage
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 run test:coverage
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm -v && pnpm run test:coverage
+          else
+            npm run test:coverage
+          fi
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -90,6 +150,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package-manager: [yarn, npm, pnpm]
 
     steps:
       - name: Checkout code
@@ -100,7 +163,40 @@ jobs:
         with:
           node-version: 24
 
-      - name: Cache Corepack
+      - name: Setup package manager
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
+
+            if curl -sSfI "$URL"; then
+              echo "Registry reachable; enabling corepack and preparing yarn"
+              for i in 1 2 3; do
+                corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
+              done
+            else
+              echo "Registry unreachable; attempting to use committed tarball or skip"
+              if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
+                echo "Installing from committed tarball"
+                corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
+              fi
+            fi
+            yarn -v
+
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if ! command -v corepack >/dev/null 2>&1; then
+              echo "Corepack not found; installing corepack globally via npm"
+              npm install -g corepack
+            fi
+            corepack enable && corepack prepare pnpm@8 --activate
+            pnpm -v
+
+          else
+            npm -v
+          fi
+
+      - name: Cache Corepack (yarn only)
+        if: matrix.package-manager == 'yarn'
         uses: actions/cache@v5
         with:
           path: ~/.cache/node/corepack
@@ -108,30 +204,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-corepack-24-yarn-
 
-      - name: Ensure Yarn (Corepack healthy or fallback)
-        run: |
-          set -euo pipefail
-          URL=https://repo.yarnpkg.com/4.12.0/packages/yarnpkg-cli/bin/yarn.js
-
-          # If the registry is reachable, prefer Corepack with retries
-          if curl -sSfI "$URL"; then
-            echo "Registry reachable; enabling corepack and preparing yarn"
-            for i in 1 2 3; do
-              corepack enable && corepack prepare yarn@4.12.0 --activate && break || sleep $((i*5))
-            done
-
-          else
-            echo "Registry unreachable; attempting to use committed tarball or skip"
-            if [ -f .ci/corepack-yarn-4.12.0.tgz ]; then
-              echo "Installing from committed tarball"
-              corepack install -g --cache-only .ci/corepack-yarn-4.12.0.tgz
-            else
-              echo "No fallback tarball found; Corepack will fail if not cached"
-            fi
-          fi
-          yarn -v
-
-      - name: Cache Yarn
+      - name: Cache Yarn (yarn only)
+        if: matrix.package-manager == 'yarn'
         uses: actions/cache@v5
         with:
           path: .yarn/cache
@@ -140,10 +214,28 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: corepack yarn@4.12.0 install --immutable
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 install --immutable
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if [ -f pnpm-lock.yaml ]; then
+              corepack pnpm@8 install --frozen-lockfile
+            else
+              corepack pnpm@8 install
+            fi
+          else
+            npm ci
+          fi
 
       - name: Build package
-        run: corepack yarn@4.12.0 run build
+        run: |
+          if [ "${{ matrix.package-manager }}" = "yarn" ]; then
+            corepack yarn@4.12.0 run build
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm run build
+          else
+            npm run build
+          fi
 
       - name: Check bundle size
         run: |
@@ -156,6 +248,38 @@ jobs:
 
       - name: Verify exports
         run: |
-          corepack yarn@4.12.0 node --input-type=module -e "import * as pkg from './dist/index.js'; console.log('✓ ESM import works'); console.log('Exports:', Object.keys(pkg).join(', '))"
-          corepack yarn@4.12.0 node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+          node --input-type=module -e "import * as pkg from './dist/index.js'; console.log('✓ ESM import works'); console.log('Exports:', Object.keys(pkg).join(', '))"
+          node -e "const pkg = require('./dist/index.cjs'); console.log('✓ CJS require works'); console.log('Exports:', Object.keys(pkg).join(', '))"
         shell: bash
+
+  containerized:
+    name: Containerized build & tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package-manager: [yarn, npm, pnpm]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Build CI image
+        run: |
+          docker build -t just-storage-node-sdk-ci:latest .ci/docker
+
+      - name: Run tests inside container
+        run: |
+          # Prefer prebuilt GHCR image if available, fall back to local build
+          IMAGE=ghcr.io/${{ github.repository_owner }}/just-storage-node-sdk-ci:latest
+          if docker pull "$IMAGE" >/dev/null 2>&1; then
+            echo "Using prebuilt image: $IMAGE"
+          else
+            echo "Prebuilt image not found; building locally"
+            docker build -t just-storage-node-sdk-ci:latest .ci/docker
+            IMAGE=just-storage-node-sdk-ci:latest
+          fi
+
+          # Run the containerized CI (as root for predictable permissions)
+          docker run --rm -u 0 -v "${{ github.workspace }}:/workspace" -w /workspace "$IMAGE" ${{ matrix.package-manager }} test
+        env:
+          CI: true

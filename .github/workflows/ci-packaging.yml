@@ -87,7 +87,7 @@ jobs:
     needs: test
     strategy:
       matrix:
-        package-manager: [yarn, npm]
+        package-manager: [yarn, npm, pnpm]
     steps:
       - uses: actions/checkout@v6
 
@@ -128,6 +128,13 @@ jobs:
               fi
             fi
             yarn -v
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if ! command -v corepack >/dev/null 2>&1; then
+              echo "Corepack not found; installing corepack globally via npm"
+              npm install -g corepack
+            fi
+            corepack enable && corepack prepare pnpm@8 --activate
+            pnpm -v
           else
             echo "Using npm from node installation"
             npm -v
@@ -146,6 +153,12 @@ jobs:
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
             corepack yarn@4.12.0 install --immutable
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            if [ -f pnpm-lock.yaml ]; then
+              corepack pnpm@8 install --frozen-lockfile
+            else
+              corepack pnpm@8 install
+            fi
           else
             npm ci
           fi
@@ -154,6 +167,8 @@ jobs:
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
             corepack yarn@4.12.0 run build
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm run build
           else
             npm run build
           fi
@@ -162,6 +177,8 @@ jobs:
         run: |
           if [ "${{ matrix.package-manager }}" = "yarn" ]; then
             corepack yarn@4.12.0 pack --silent
+          elif [ "${{ matrix.package-manager }}" = "pnpm" ]; then
+            pnpm pack --silent
           else
             npm pack --silent
           fi
@@ -170,5 +187,41 @@ jobs:
         run: npx publint ./*.tgz
       - name: Run arethetypeswrong (attw)
         run: npx @arethetypeswrong/cli ./*.tgz
+      - name: Cleanup
+        run: rm -f ./*.tgz
+
+  packaging-container:
+    name: Packaging in container (GHCR)
+    runs-on: ubuntu-latest
+    needs: packaging
+    strategy:
+      matrix:
+        package-manager: [yarn, npm, pnpm]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Try use GHCR image or build locally
+        run: |
+          IMAGE=ghcr.io/${{ github.repository_owner }}/just-storage-node-sdk-ci:latest
+          if docker pull "$IMAGE" >/dev/null 2>&1; then
+            echo "Using $IMAGE"
+          else
+            echo "GHCR image not found; building locally"
+            docker build -t just-storage-node-sdk-ci:latest .ci/docker
+            IMAGE=just-storage-node-sdk-ci:latest
+          fi
+
+      - name: Run packaging inside container
+        run: |
+          docker run --rm -u 0 -v "${{ github.workspace }}:/workspace" -w /workspace "$IMAGE" ${{ matrix.package-manager }} pack
+        env:
+          CI: true
+
+      - name: Run publint on tarball
+        run: |
+          ls -1 ./*.tgz || true
+          npx publint ./*.tgz
+          npx @arethetypeswrong/cli ./*.tgz
       - name: Cleanup
         run: rm -f ./*.tgz
