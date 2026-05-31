@@ -1,0 +1,12 @@
+name: CI
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  node-ci:
+    uses: glpx/.github/.gitea/workflows/node-ci.yml@main
+    with:
+      node-version: '25'
