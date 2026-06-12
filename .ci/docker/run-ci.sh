@@ -37,7 +37,7 @@ install_and_lock() {
       npm install
     fi
   fi
-} 
+}
 
 run_lint_type_test() {
   if [ "$PM" = "yarn" ]; then
