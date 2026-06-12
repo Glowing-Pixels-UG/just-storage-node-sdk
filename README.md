@@ -19,14 +19,43 @@ Modern TypeScript SDK for the
 
 ## Installation
 
+You can install the SDK with your preferred package manager:
+
 ```bash
+# npm
 npm install @just-storage/node-sdk
+
+# yarn (Corepack recommended)
+corepack enable && corepack prepare yarn@4.12.0 --activate
+yarn add @just-storage/node-sdk
+
+# pnpm (Corepack recommended)
+corepack enable && corepack prepare pnpm@8 --activate
+pnpm add @just-storage/node-sdk
 ```
 
 **Requirements:**
 
 - Node.js >= 24
 - Optional: Zod >= 4.3.6 (for runtime validation)
+
+Run CI locally with Docker
+
+If you want a hermetic environment that matches CI, build and run the containerized CI image shipped in `.ci/docker`:
+
+```bash
+# Build the CI image
+docker build -t just-storage-node-sdk-ci:latest .ci/docker
+
+# Run with yarn
+docker run --rm -v "$(pwd):/workspace" -w /workspace just-storage-node-sdk-ci:latest /usr/local/bin/run-ci.sh yarn
+
+# Run with pnpm
+docker run --rm -v "$(pwd):/workspace" -w /workspace just-storage-node-sdk-ci:latest /usr/local/bin/run-ci.sh pnpm
+
+# Run with npm
+docker run --rm -v "$(pwd):/workspace" -w /workspace just-storage-node-sdk-ci:latest /usr/local/bin/run-ci.sh npm
+```
 
 ## Quick Start
 
